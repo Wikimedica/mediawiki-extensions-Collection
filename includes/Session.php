@@ -1,11 +1,5 @@
 <?php
 
-namespace MediaWiki\Extension\Collection;
-
-use MediaWiki\MediaWikiServices;
-use MediaWiki\Session\SessionManager;
-use Title;
-
 /**
  * Collection Extension for MediaWiki
  *
@@ -26,6 +20,12 @@ use Title;
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  * http://www.gnu.org/copyleft/gpl.html
  */
+
+namespace MediaWiki\Extension\Collection;
+
+use MediaWiki\MediaWikiServices;
+use MediaWiki\Session\SessionManager;
+use MediaWiki\Title\Title;
 
 class Session {
 	/**
@@ -107,14 +107,13 @@ class Session {
 	 * @return int
 	 */
 	public static function countArticles() {
-		$session = SessionManager::getGlobalSession();
-
 		if ( !self::hasItems() ) {
 			return 0;
 		}
+		$session = SessionManager::getGlobalSession();
 		$count = 0;
 		foreach ( $session['wsCollection']['items'] as $item ) {
-			if ( $item['type'] == 'article' ) {
+			if ( $item && $item['type'] == 'article' ) {
 				$count++;
 			}
 		}
@@ -131,10 +130,19 @@ class Session {
 			return -1;
 		}
 
+		// FIXME: Some places use DB keys, other use prefixedtext, and this can lead to mismatches.
+		// This class should just take Title (or a narrower interface) and be responsible for the stringification!
+		$titleObj = Title::newFromText( $title );
+		$titleStr = $titleObj ? $titleObj->getPrefixedDBkey() : $title;
 		$session = SessionManager::getGlobalSession();
 
 		foreach ( $session['wsCollection']['items'] as $index => $item ) {
-			if ( $item['type'] == 'article' && $item['title'] == $title ) {
+			if ( !$item || $item['type'] !== 'article' ) {
+				continue;
+			}
+			$curTitleObj = Title::newFromText( $item['title'] );
+			$curTitleStr = $curTitleObj ? $curTitleObj->getPrefixedDBkey() : $item['title'];
+			if ( $curTitleStr === $titleStr ) {
 				if ( $oldid ) {
 					if ( $item['revision'] == strval( $oldid ) ) {
 						return $index;
@@ -160,27 +168,34 @@ class Session {
 		}
 
 		$coll = $session['wsCollection'];
+		$coll['items'] ??= [];
+		// Remove broken entries caused by old, bogus code paths
+		$coll['items'] = array_filter( $coll['items'] );
+
+		// Checking if articles exist is expensive, use a single batch to speed it up
+		$services = MediaWikiServices::getInstance();
+		$linkBatch = $services->getLinkBatchFactory()->newLinkBatch();
+		$linkCache = $services->getLinkCache();
+		foreach ( $coll['items'] as $item ) {
+			if ( $item['type'] === 'article' ) {
+				$title = Title::newFromText( $item['title'] );
+				if ( $title ) {
+					$linkBatch->addObj( $title );
+				}
+			}
+		}
+		$linkBatch->execute();
+
 		$newitems = [];
-		if ( isset( $coll['items'] ) ) {
-			$batch = MediaWikiServices::getInstance()->getLinkBatchFactory()->newLinkBatch();
-			$lc = MediaWikiServices::getInstance()->getLinkCache();
-			foreach ( $coll['items'] as $item ) {
-				if ( $item['type'] == 'article' ) {
-					$t = Title::newFromText( $item['title'] );
-					$batch->addObj( $t );
+		foreach ( $coll['items'] as $item ) {
+			if ( $item['type'] === 'article' ) {
+				$title = Title::newFromText( $item['title'] );
+				// Remove articles that don't exist any more
+				if ( !$title || $linkCache->isBadLink( $title->getPrefixedDBkey() ) ) {
+					continue;
 				}
 			}
-			$batch->execute();
-			foreach ( $coll['items'] as $item ) {
-				if ( $item['type'] == 'article' ) {
-					$t = Title::newFromText( $item['title'] );
-					if ( $t && !$lc->isBadLink( $t->getPrefixedDBkey() ) ) {
-						$newitems[] = $item;
-					}
-				} else {
-					$newitems[] = $item;
-				}
-			}
+			$newitems[] = $item;
 		}
 		$coll['items'] = $newitems;
 		$session['wsCollection'] = $coll;

@@ -7,7 +7,7 @@
 		]
 	},
 	"coll-desc": "Võimaldab [[Special:Book|raamatuid koostada]].",
-	"coll-book_creator_intro": "<big>Saad koostada meelepärastest vikilehekülgedest koosneva raamatu. Saad raamatu erinevatesse vormingutesse (näiteks PDF või ODF) eksportida või tellida trükitud eksemplari.</big>",
+	"coll-book_creator_intro": "<big>Saad koostada meelepärastest vikilehekülgedest koosneva raamatu. Saad raamatu eri vormingutesse (näiteks PDF või ODF) eksportida või tellida trükitud eksemplari.</big>",
 	"coll-manage_your_book": "Raamatu haldamine",
 	"coll-book_creator_help": "Täiendava teabe jaoks vaata [[{{MediaWiki:Coll-helppage}}|raamatute abilehte]].",
 	"coll-start_book_creator": "Alusta raamatu koostamist",
@@ -38,7 +38,7 @@
 	"coll-title": "Pealkiri:",
 	"coll-subtitle": "Alampealkiri:",
 	"coll-contents": "Sisukord",
-	"coll-drag_and_drop": "Kasuta vikilehekülgede ja peatükkide ümberjärjestamiseks pukseerimist.",
+	"coll-drag_and_drop": "Kasuta noolenuppe, et vikileheküljed ja peatükid ümber järjestada.",
 	"coll-create_chapter": "Koosta peatükk",
 	"coll-sort_alphabetically": "Järjesta&nbsp;tähestikuliselt",
 	"coll-rename": "Nimeta ümber",
@@ -157,9 +157,6 @@
 	"coll-attribution-page": "<h1>Teksti ja piltide päritolu, kaastöölised ja litsentsid</h1>\n<h2>Tekst</h2>\n$1<h2>Pildid</h2>\n$2\n<h2>Sisulitsents</h2>\n$3",
 	"coll-article-attribution": "<b>$1</b> <i>Allikas:</i> $2 <i>Kaastöölised:</i> $3",
 	"coll-image-attribution": "<b>$1</b> <i>Allikas:</i> $2 <i>Litsents:</i> $3 <i>Kaastöölised:</i> $4 <i>Algse töö autor:</i> $5",
-	"coll-warning-disable-pdf-title": "Raamatu koostamise vahend muutmisel",
-	"coll-warning-disable-pdf-text": "Meie praeguses süsteemis on tõsiseid probleeme, mistõttu raamatukoostamise vahend raamatu PDF-failina salvestamist enam ei toeta.",
-	"coll-warning-learn-more": "Lisateave",
 	"coll-notice-download-pdf-title": "Üksiku lehekülje allalaadimine",
-	"coll-notice-download-pdf-text": "Kuni raamatukoostamise PDF-viimistlus on keelatud, saad iga eraldi artikli külgmenüüs klõpsata linki \"'''Laadi alla PDF-failina'''\"."
+	"coll-notice-download-pdf-text": "Raamatukoostamine ei toeta PDF-viimistlust ([[mw:Reading/Web/PDF_Functionality|loe veel]]), aga saad iga eraldi artikli külgmenüüs klõpsata linki \"'''Laadi alla PDF-failina'''\"."
 }

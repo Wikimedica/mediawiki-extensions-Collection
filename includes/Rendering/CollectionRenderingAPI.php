@@ -2,10 +2,9 @@
 
 namespace MediaWiki\Extension\Collection\Rendering;
 
-use ExtensionRegistry;
-use FormatJson;
+use MediaWiki\Json\FormatJson;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
-use RequestContext;
 
 /**
  * Base class for API that interacts with book rendering service
@@ -46,12 +45,12 @@ abstract class CollectionRenderingAPI {
 	abstract protected function makeRequest( $command, array $params );
 
 	/**
-	 * @return string Expanded wgScriptPath to work around T39868
+	 * @return string|null Expanded wgScriptPath to work around T39868
 	 */
 	private function getBaseUrl() {
-		global $wgScriptPath;
+		$scriptPath = MediaWikiServices::getInstance()->getMainConfig()->get( MainConfigNames::ScriptPath );
 
-		return wfExpandUrl( $wgScriptPath ?: '/', PROTO_CANONICAL );
+		return MediaWikiServices::getInstance()->getUrlUtils()->expand( $scriptPath ?: '/', PROTO_CANONICAL );
 	}
 
 	/**
@@ -81,11 +80,14 @@ abstract class CollectionRenderingAPI {
 		);
 	}
 
+	/**
+	 * @param array $params
+	 * @return CollectionAPIResult
+	 */
 	protected function doRender( array $params ) {
 		$params['base_url'] = $this->getBaseUrl();
 		$params['script_extension'] = '.php';
-		$params['language'] = MediaWikiServices::getInstance()->getContentLanguage()
-			->getCode();
+		$params['language'] = MediaWikiServices::getInstance()->getContentLanguageCode()->toString();
 		return $this->makeRequest( 'render', $params );
 	}
 
@@ -142,9 +144,6 @@ abstract class CollectionRenderingAPI {
 	 * @return array
 	 */
 	protected function getLicenseInfos() {
-		global $wgCollectionLicenseName, $wgCollectionLicenseURL, $wgRightsIcon;
-		global $wgRightsPage, $wgRightsText, $wgRightsUrl;
-
 		$licenseInfo = [
 			'type' => 'license',
 		];
@@ -155,19 +154,17 @@ abstract class CollectionRenderingAPI {
 			return [ $licenseInfo ];
 		}
 
-		if ( $wgCollectionLicenseName ) {
-			$licenseInfo['name'] = $wgCollectionLicenseName;
-		} else {
-			$licenseInfo['name'] = wfMessage( 'coll-license' )->inContentLanguage()->text();
-		}
+		$config = MediaWikiServices::getInstance()->getMainConfig();
+		$licenseInfo['name'] = $config->get( 'CollectionLicenseName' ) ?:
+			wfMessage( 'coll-license' )->inContentLanguage()->text();
 
-		if ( $wgCollectionLicenseURL ) {
-			$licenseInfo['mw_license_url'] = $wgCollectionLicenseURL;
+		if ( $config->get( 'CollectionLicenseURL' ) ) {
+			$licenseInfo['mw_license_url'] = $config->get( 'CollectionLicenseURL' );
 		} else {
-			$licenseInfo['mw_rights_icon'] = $wgRightsIcon;
-			$licenseInfo['mw_rights_page'] = $wgRightsPage;
-			$licenseInfo['mw_rights_url'] = $wgRightsUrl;
-			$licenseInfo['mw_rights_text'] = $wgRightsText;
+			$licenseInfo['mw_rights_icon'] = $config->get( MainConfigNames::RightsIcon );
+			$licenseInfo['mw_rights_page'] = $config->get( MainConfigNames::RightsPage );
+			$licenseInfo['mw_rights_url'] = $config->get( MainConfigNames::RightsUrl );
+			$licenseInfo['mw_rights_text'] = $config->get( MainConfigNames::RightsText );
 		}
 
 		return [ $licenseInfo ];
@@ -230,15 +227,14 @@ abstract class CollectionRenderingAPI {
 		];
 
 		// Prefer VRS configuration if present.
-		$context = RequestContext::getMain();
-		$vrs = $context->getConfig()->get( 'VirtualRestConfig' );
-		if ( isset( $vrs['modules'] ) && isset( $vrs['modules']['restbase'] ) ) {
+		$vrs = MediaWikiServices::getInstance()->getMainConfig()->get( MainConfigNames::VirtualRestConfig );
+		if ( isset( $vrs['modules']['restbase']['url'] ) ) {
 			// if restbase is available, use it
 			$params = $vrs['modules']['restbase'];
 			$domain = preg_replace(
 				'/^(https?:\/\/)?([^\/:]+?)(\/|:\d+\/?)?$/',
 				'$2',
-				$params['domain']
+				$params['domain'] ?? 'localhost'
 			);
 			$url = preg_replace(
 				'#/?$#',
@@ -248,36 +244,18 @@ abstract class CollectionRenderingAPI {
 			for ( $i = 0, $count = count( $result['wikis'] ); $i < $count; $i++ ) {
 				$result['wikis'][$i]['restbase1'] = $url;
 			}
-		} elseif ( isset( $vrs['modules'] ) && isset( $vrs['modules']['parsoid'] ) ) {
+		} elseif ( isset( $vrs['modules']['parsoid']['url'] ) ) {
 			// there's a global parsoid config, use it next
 			$params = $vrs['modules']['parsoid'];
 			$domain = preg_replace(
 				'/^(https?:\/\/)?([^\/:]+?)(\/|:\d+\/?)?$/',
 				'$2',
-				$params['domain']
+				$params['domain'] ?? 'localhost'
 			);
 			for ( $i = 0, $count = count( $result['wikis'] ); $i < $count; $i++ ) {
 				$result['wikis'][$i]['parsoid'] = $params['url'];
-				$result['wikis'][$i]['prefix'] = $params['prefix'];
+				$result['wikis'][$i]['prefix'] = $params['prefix'] ?? null;
 				$result['wikis'][$i]['domain'] = $domain;
-			}
-		} elseif ( ExtensionRegistry::getInstance()->isLoaded( 'VisualEditor' ) ) {
-			// fall back to Visual Editor configuration globals
-			global $wgVisualEditorParsoidURL, $wgVisualEditorParsoidPrefix,
-				$wgVisualEditorParsoidDomain, $wgVisualEditorRestbaseURL;
-			for ( $i = 0, $count = count( $result['wikis'] ); $i < $count; $i++ ) {
-				// Parsoid connection information
-				if ( $wgVisualEditorParsoidURL ) {
-					$result['wikis'][$i]['parsoid'] = $wgVisualEditorParsoidURL;
-					$result['wikis'][$i]['prefix'] = $wgVisualEditorParsoidPrefix;
-					$result['wikis'][$i]['domain'] = $wgVisualEditorParsoidDomain;
-				}
-				// RESTbase connection information
-				if ( $wgVisualEditorRestbaseURL ) {
-					// Strip the trailing "/page/html".
-					$restbase1 = preg_replace( '|/page/html/?$|', '/', $wgVisualEditorRestbaseURL );
-					$result['wikis'][$i]['restbase1'] = $restbase1;
-				}
 			}
 		}
 

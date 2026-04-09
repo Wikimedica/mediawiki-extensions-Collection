@@ -7,11 +7,11 @@
 
 namespace MediaWiki\Extension\Collection\Templates;
 
-use Html;
 use MediaWiki\Extension\Collection\Session;
-use QuickTemplate;
-use SkinTemplate;
-use Title;
+use MediaWiki\Html\Html;
+use MediaWiki\Skin\QuickTemplate;
+use MediaWiki\Skin\SkinComponentUtils;
+use MediaWiki\Title\Title;
 
 /**
  * HTML template for Special:Book/rendering/ (finished)
@@ -62,7 +62,7 @@ class CollectionFinishedTemplate extends QuickTemplate {
 		}
 
 		if ( $this->data['is_cached'] ) {
-			$forceRenderURL = SkinTemplate::makeSpecialUrl(
+			$forceRenderURL = SkinComponentUtils::makeSpecialUrl(
 				'Book',
 				'bookcmd=forcerender&' . $this->data['query'],
 				PROTO_RELATIVE

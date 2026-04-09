@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Alexsh",
+			"Cookai1205",
 			"Cwlin0416",
 			"EagerLin",
 			"Ericliu1912",
@@ -15,8 +16,7 @@
 			"Willy1018",
 			"Winston Sung",
 			"Wmr",
-			"Xiaomingyan",
-			"Cookai1205"
+			"Xiaomingyan"
 		]
 	},
 	"coll-desc": "[[Special:Book|建立書籍]]",
@@ -51,7 +51,7 @@
 	"coll-title": "標題：",
 	"coll-subtitle": "副標題：",
 	"coll-contents": "目次",
-	"coll-drag_and_drop": "使用滑鼠拖曳重新排列 Wiki 頁面和章節順序",
+	"coll-drag_and_drop": "使用方向鍵重新排列 wiki 頁面和章節順序",
 	"coll-create_chapter": "建立章節",
 	"coll-sort_alphabetically": "依字母排序",
 	"coll-rename": "重新命名",
@@ -180,11 +180,8 @@
 	"coll-attribution-page": "<h1>文字與圖片來源、貢獻者、授權條款</h1>\n<h2>文字</h2>\n$1<h2>圖片</h2>\n$2\n<h2>內容授權條款</h2>\n$3",
 	"coll-article-attribution": "<b>$1</b> <i>來源：</i>$2 <i>貢獻者：</i>$3",
 	"coll-image-attribution": "<b>$1</b> <i>來源：</i>$2 <i>授權條款：</i>$3 <i>貢獻者：</i>$4 <i>原始作者：</i>$5",
-	"coll-warning-disable-pdf-title": "書籍建立程式正在更動",
-	"coll-warning-disable-pdf-text": "由於我們目前的系統有嚴重問題，書籍建立程式會有一段時間無法提供將書籍另存成 PDF 功能。",
-	"coll-warning-learn-more": "了解更多",
 	"coll-notice-download-pdf-title": "下載單一頁面",
-	"coll-notice-download-pdf-text": "當書籍建立程式的 PDF 呈現功能被停用時，您可以嘗試在各條目的側邊工具欄使用'''''下載成 PDF'''''。",
+	"coll-notice-download-pdf-text": "書籍建立程式不支援PDF呈現功能（[[mw:Reading/Web/PDF_Functionality|了解更多]]），您可以嘗試在各條目的側邊工具欄使用「'''下載為PDF'''」。",
 	"coll-toc-title": "目次",
 	"coll-contributors-title": "貢獻者",
 	"coll-images-title": "圖片",

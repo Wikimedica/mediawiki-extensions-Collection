@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Fúlvio",
-			"Eduardoaddad"
+			"Eduardoaddad",
+			"Fúlvio"
 		]
 	},
 	"apihelp-collection+getcollection-example": "Listar as páginas atualmente na coleção.",
@@ -21,6 +21,7 @@
 	"apihelp-collection+suggestarticleaction-example": "Adiciona uma página à coleção e às sugestões",
 	"apihelp-collection+suggestarticleaction-summary": "Módulo da API para interagir com sugestões",
 	"apihelp-collection+suggestarticleaction-param-suggestaction": "Um de entre 'adicionar', 'remover' e 'banir'. 'adicionar' adiciona uma página à coleção e sugestões e remove o banimento da mesma. 'remover' remove uma página adicionada e bane-a. 'banir' bane uma página das sugestões.",
+	"apihelp-collection+suggestundoarticleaction-example": "Desfaz uma operação de adição de página",
 	"apihelp-collection+suggestundoarticleaction-summary": "Módulo da API para desfazer operações feitas de 'suggestarticleaction'",
 	"apihelp-collection+suggestundoarticleaction-param-lastaction": "Um de entre 'adicionar', 'remover' e 'banir'.",
 	"coll-api-addcategory-category-does-not-exist": "A categoria da qual está a tentar adicionar páginas não existe, é inválida ou tem mais páginas do que o limite especificado.",

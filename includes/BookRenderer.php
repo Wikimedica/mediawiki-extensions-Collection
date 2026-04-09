@@ -2,11 +2,17 @@
 
 namespace MediaWiki\Extension\Collection;
 
-use Html;
 use LogicException;
-use Sanitizer;
-use TemplateParser;
-use Title;
+use MediaWiki\Html\Html;
+use MediaWiki\Html\TemplateParser;
+use MediaWiki\Parser\Sanitizer;
+use MediaWiki\Title\Title;
+use Wikimedia\RemexHtml\HTMLData;
+use Wikimedia\RemexHtml\Serializer\HtmlFormatter;
+use Wikimedia\RemexHtml\Serializer\Serializer;
+use Wikimedia\RemexHtml\Tokenizer\Tokenizer;
+use Wikimedia\RemexHtml\TreeBuilder\Dispatcher;
+use Wikimedia\RemexHtml\TreeBuilder\TreeBuilder;
 
 /**
  * Renders HTML view of a book by concatenating and transforming HTML and generating some
@@ -14,14 +20,7 @@ use Title;
  */
 class BookRenderer {
 
-	/** @var TemplateParser */
-	private $templateParser;
-
-	/**
-	 * @param TemplateParser $templateParser
-	 */
-	public function __construct( TemplateParser $templateParser ) {
-		$this->templateParser = $templateParser;
+	public function __construct( private TemplateParser $templateParser ) {
 	}
 
 	/**
@@ -34,9 +33,9 @@ class BookRenderer {
 	 * @return array with keys html representing the data needed to render the book
 	 */
 	public function getBookTemplateData( $collection, $pages, $metadata ) {
-		$hasChapters = !empty( array_filter( $collection['items'], static function ( $item ) {
+		$hasChapters = array_filter( $collection['items'], static function ( $item ) {
 			return $item['type'] === 'chapter';
-		} ) );
+		} ) !== [];
 		$articleCount = count( array_filter( $collection['items'], static function ( $item ) {
 			return $item['type'] === 'article';
 		} ) );
@@ -44,7 +43,6 @@ class BookRenderer {
 
 		$headingCounter = new HeadingCounter();
 		$bookBodyHtml = '';
-		$title = $collection['title'];
 		$items = $collection['items'];
 		'@phan-var array[] $items';
 		$tocHeadingCounter = new HeadingCounter();
@@ -53,32 +51,31 @@ class BookRenderer {
 		// First we need to render the articles as we can't know the TOC anchors for sure
 		// until we have resolved id conflicts.
 		// FastFormatter chokes on Parsoid HTML. HtmlFormatter is still plenty fast anyway.
-		$formatter = new \Wikimedia\RemexHtml\Serializer\HtmlFormatter();
-		$serializer = new \Wikimedia\RemexHtml\Serializer\Serializer( $formatter );
+		$formatter = new HtmlFormatter();
+		$serializer = new Serializer( $formatter );
 		$munger = new RemexCollectionMunger( $serializer, [
 			'topHeadingLevel' => $hasChapters ? 3 : 2,
 		] );
 		foreach ( $items as $item ) {
 			$titleText = $item['title'];
-			$title = Title::newFromText( $titleText );
 			if ( $item['type'] === 'chapter' ) {
-				$outline[] = $this->getBookChapterData( $title, $tocHeadingCounter );
+				$outline[] = $this->getBookChapterData( $titleText, $tocHeadingCounter );
 				$bookBodyHtml .= Html::element( 'h1', [
 						'id' => 'mw-book-chapter-' . Sanitizer::escapeIdForAttribute( $titleText ),
 						'class' => 'mw-book-chapter',
 						'data-mw-sectionnumber' => $headingCounter->incrementAndGet( -2 ),
 					], $titleText ) . "\n";
 			} elseif ( $item['type'] === 'article' ) {
-				$dbkey = $title->getPrefixedDBkey();
+				$title = Title::newFromText( $titleText );
+				$dbkey = $title ? $title->getPrefixedDBkey() : $titleText;
 				$html = $this->getBodyContents( $pages[$dbkey] );
 
 				$headingAttribs = [
 					'id' => 'mw-book-article-' . $dbkey,
 					'class' => 'mw-book-article',
 				];
-				$mungerOptions = [];
 				if ( $articleCount > 1 ) {
-					$mungerOptions['sectionNumberPrefix'] = $headingAttribs['data-mw-sectionnumber']
+					$headingAttribs['data-mw-sectionnumber']
 						= $headingCounter->incrementAndGet( -1 );
 				}
 				$bookBodyHtml .= Html::rawElement( 'h2', $headingAttribs,
@@ -86,9 +83,9 @@ class BookRenderer {
 
 				$munger->startCollectionSection( './' . $dbkey, $metadata['sections'][$dbkey],
 					$headingCounter );
-				$treeBuilder = new \Wikimedia\RemexHtml\TreeBuilder\TreeBuilder( $munger, [] );
-				$dispatcher = new \Wikimedia\RemexHtml\TreeBuilder\Dispatcher( $treeBuilder );
-				$tokenizer = new \Wikimedia\RemexHtml\Tokenizer\Tokenizer( $dispatcher, $html, [
+				$treeBuilder = new TreeBuilder( $munger, [] );
+				$dispatcher = new Dispatcher( $treeBuilder );
+				$tokenizer = new Tokenizer( $dispatcher, $html, [
 					// HTML comes from Parsoid so we can skip validation
 					'ignoreErrors' => true,
 					'ignoreCharRefs' => true,
@@ -96,15 +93,16 @@ class BookRenderer {
 					'skipPreprocess' => true,
 				] );
 				$tokenizer->execute( [
-					'fragmentNamespace' => \Wikimedia\RemexHtml\HTMLData::NS_HTML,
+					'fragmentNamespace' => HTMLData::NS_HTML,
 					'fragmentName' => 'body',
 				] );
 				$outline = array_merge( $outline,
-					$this->getArticleChaptersData( $title, $tocHeadingCounter,
+					$this->getArticleChaptersData( $dbkey, $tocHeadingCounter,
 						$metadata['displaytitle'], $metadata['sections'], $articleCount )
 				);
 				$bookBodyHtml .= Html::openElement( 'article' )
-					. substr( $serializer->getResult(), 15 ) // strip "<!DOCTYPE html>"
+					// strip "<!DOCTYPE html>"
+					. substr( $serializer->getResult(), 15 )
 					. Html::closeElement( 'article' );
 			} else {
 				throw new LogicException( 'Unknown collection item type: ' . $item['type'] );
@@ -196,23 +194,23 @@ class BookRenderer {
 
 	/**
 	 * Generate template data for outline chapter
-	 * @param Title $title for book
+	 * @param string $titleText for book
 	 * @param HeadingCounter $tocHeadingCounter
 	 * @return array
 	 */
-	private function getBookChapterData( $title, $tocHeadingCounter ) {
+	private function getBookChapterData( $titleText, $tocHeadingCounter ) {
 		return [
-			'text' => htmlspecialchars( $title, ENT_QUOTES ),
+			'text' => htmlspecialchars( $titleText, ENT_QUOTES ),
 			'type' => 'chapter',
 			'level' => -2,
-			'anchor' => 'mw-book-chapter-' . Sanitizer::escapeIdForAttribute( $title ),
+			'anchor' => 'mw-book-chapter-' . Sanitizer::escapeIdForAttribute( $titleText ),
 			'number' => $tocHeadingCounter->incrementAndGet( -2 ),
 		];
 	}
 
 	/**
 	 * Generate template data for the chapters in the given article
-	 * @param Title $title to extract sections for
+	 * @param string $dbkey to extract sections for
 	 * @param HeadingCounter $tocHeadingCounter
 	 * @param array[] $displayTitles mapping dbkeys to display titles for the book
 	 * @param array[] $sections Section data; each section is a triple
@@ -222,10 +220,9 @@ class BookRenderer {
 	 * @return array
 	 */
 	private function getArticleChaptersData(
-		$title, $tocHeadingCounter, $displayTitles, $sections, $articleCount
+		$dbkey, $tocHeadingCounter, $displayTitles, $sections, $articleCount
 	) {
 		$chapters = [];
-		$dbkey = $title->getPrefixedDBkey();
 
 		if ( $articleCount > 1 ) {
 			$chapters[] = [
@@ -309,7 +306,8 @@ class BookRenderer {
 	 */
 	public function getNestedOutline( array $outline ) {
 		$nestedOutline = [];
-		$lastItems = []; // level => last (currently open) item on that level
+		// array structure: level => last (currently open) item on that level
+		$lastItems = [];
 		foreach ( $outline as &$item ) {
 			$item['children'] = [];
 

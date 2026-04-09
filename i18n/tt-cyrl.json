@@ -3,6 +3,7 @@
 		"authors": [
 			"Derslek",
 			"Ерней",
+			"Ильгиз",
 			"Ильнар"
 		]
 	},
@@ -20,7 +21,7 @@
 	"coll-unknown_subpage_text": "Мондый [[Special:Book|китап]]лар бите юк",
 	"coll-savedbook_template": "сакланган_китап",
 	"coll-your_book": "Китабыгыз",
-	"coll-download_title": "Күчереп алу",
+	"coll-download_title": "Йөкләп алу",
 	"coll-download_text": "Китабыгызны күчереп алу өчен форматын сайлагыз һәм төймәгә басыгыз.",
 	"coll-download_as_text": "Китабыгызны $1 форматында күчереп алу өчен төймәгә басыгыз.",
 	"coll-download": "Күчереп алу",
@@ -66,10 +67,10 @@
 	"coll-is_cached": "<ul><li>Әлеге документның кэшланган юрамасы табылды, төзүнең кирәге табылмады. [$1 Барыбер төзүне башлап җибәрергә.]</li></ul>",
 	"coll-book_title": "Басылма китап алу",
 	"coll-book_text": "Безнең басылма китапны алу:",
-	"coll-order_from_pp": "$1 ярдәмендә алдан карау",
+	"coll-order_from_pp": "$1 ярдәмендә карап алу",
 	"coll-about_pp": "$1 турында",
 	"coll-invalid_podpartner_title": "Дөрес булмаган POD-ярдәмче",
-	"coll-license": "Рөхсәтнамә",
+	"coll-license": "Лицензия",
 	"coll-return_to": "[[:$1]] сәхифәсенә кайту",
 	"coll-suggested_articles": "Тәкъдимнәр",
 	"coll-suggest_reset_bans": "кире кую",
@@ -84,11 +85,11 @@
 	"coll-format-odf": "Текст процессоры (OpenDocument)",
 	"coll-format-rdf2latex": "электрон китап (PDF, ocg latex эшкәртүче)",
 	"coll-format-rdf2text": "Текст процессоры (гади текст)",
-	"coll-print_export": "Бастыру/чыгару",
+	"coll-print_export": "Бастыру/экспортлау",
 	"coll-create_a_book": "Китап булдыру",
 	"coll-create_a_book_tooltip": "Китап  яки мәкаләләр җыентыган ясау",
 	"coll-book_creator": "Китап ясау",
-	"coll-download_as": "$1 форматында күчереп алу",
+	"coll-download_as": "$1 итеп йөкләп алу",
 	"coll-download_as_tooltip": "Бу вики-битнең $1 версиясен күчереп алырга",
 	"coll-disable": "сүндерү",
 	"coll-book_creator_disable": "Китап төзүчене ябу",
@@ -129,11 +130,10 @@
 	"coll-attribution-page": "<h1>Текст һәм сурәт чыганаклары, авторлары һәм рөхсәтнамәләр</h1>\n<h2>Текст</h2>\n$1<h2>Сурәтләр</h2>\n$2\n<h2>Рөхсәтнамә</h2>\n$3",
 	"coll-article-attribution": "<b>$1</b> <i>Чыганак:</i> $2 <i>Авторлар:</i> $3",
 	"coll-image-attribution": "<b>$1</b> <i>Чыганак:</i> $2 <i>Лицензия:</i> $3 <i>Авторлар:</i> $4 <i>Рәссам:</i> $5",
-	"coll-warning-learn-more": "Күбрәк белү",
 	"coll-notice-download-pdf-title": "Аерым битләрне күчереп алыгыз",
 	"coll-toc-title": "Эчтәлек",
 	"coll-contributors-title": "Авторлар",
 	"coll-images-title": "Сурәтләр",
 	"coll-images-source": "Чыганак",
-	"coll-images-license": "Рөхсәтнамә"
+	"coll-images-license": "Лицензия"
 }

@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Akakiiri",
 			"Amoramah",
 			"Ayire Adongo",
-			"Akakiiri",
 			"Baba Ayɛ'ɛra"
 		]
 	},
@@ -126,6 +126,7 @@
 	"coll-setting-columns": "'columns'",
 	"coll-attribution-anons": "'anonymous: $1",
 	"coll-notice-download-pdf-title": "Yuregɛ pɔgesi'a n de ayıla ayıla la",
+	"coll-notice-download-pdf-text": "Gɔŋɔ maalegɔ ka tuni la PDF kaalegɔ ([[mw:Reading/Web/PDF_Functionality|learn more]]), dee fu ta'am zigɛ bisɛ '''''vi'e PDF''''' ze'eli kinkɛleŋa baa maalegɔ lɔgerɔ n de nɛra woo atikili la .",
 	"coll-toc-title": "Yelezuto tigesego",
 	"coll-contributors-title": "Sɛba n lageseri",
 	"coll-images-title": "Fɔɔra",

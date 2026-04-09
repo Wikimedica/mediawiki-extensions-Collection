@@ -22,9 +22,10 @@
 
 namespace MediaWiki\Extension\Collection\Specials;
 
-use ApiMain;
-use DerivativeRequest;
-use Exception;
+use MediaWiki\Api\ApiMain;
+use MediaWiki\Config\Config;
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Deferred\LinksUpdate\CategoryLinksTable;
 use MediaWiki\Extension\Collection\MessageBoxHelper;
 use MediaWiki\Extension\Collection\Rendering\CollectionAPIResult;
 use MediaWiki\Extension\Collection\Rendering\CollectionRenderingAPI;
@@ -36,15 +37,23 @@ use MediaWiki\Extension\Collection\Templates\CollectionLoadOverwriteTemplate;
 use MediaWiki\Extension\Collection\Templates\CollectionPageTemplate;
 use MediaWiki\Extension\Collection\Templates\CollectionRenderingTemplate;
 use MediaWiki\Extension\Collection\Templates\CollectionSaveOverwriteTemplate;
+use MediaWiki\Html\Html;
+use MediaWiki\Http\HttpRequestFactory;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Message\Message;
+use MediaWiki\Page\WikiPageFactory;
+use MediaWiki\Request\DerivativeRequest;
+use MediaWiki\Revision\RevisionLookup;
+use MediaWiki\Skin\SkinComponentUtils;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Title\Title;
+use MediaWiki\Utils\UrlUtils;
 use OOUI\ButtonGroupWidget;
 use OOUI\ButtonInputWidget;
 use OOUI\ButtonWidget;
 use OOUI\FormLayout;
-use SkinTemplate;
-use SpecialPage;
-use Title;
-use WebRequest;
+use UnexpectedValueException;
+use Wikimedia\Stats\StatsFactory;
 
 class SpecialCollection extends SpecialPage {
 
@@ -54,53 +63,61 @@ class SpecialCollection extends SpecialPage {
 	/** @var false|array[] */
 	private $mPODPartners;
 
-	/**
-	 * @param false|array[] $PODPartners
-	 */
-	public function __construct( $PODPartners = false ) {
+	private HttpRequestFactory $httpRequestFactory;
+	private RevisionLookup $revisionLookup;
+	private StatsFactory $statsFactory;
+	private UrlUtils $urlUtils;
+	private WikiPageFactory $wikiPageFactory;
+
+	public function __construct(
+		HttpRequestFactory $httpRequestFactory,
+		RevisionLookup $revisionLookup,
+		StatsFactory $statsFactory,
+		UrlUtils $urlUtils,
+		WikiPageFactory $wikiPageFactory
+	) {
 		parent::__construct( "Book" );
-		global $wgCollectionPODPartners;
-		if ( $PODPartners ) {
-			$this->mPODPartners = $PODPartners;
-		} else {
-			$this->mPODPartners = $wgCollectionPODPartners;
-		}
+		$this->httpRequestFactory = $httpRequestFactory;
+		$this->revisionLookup = $revisionLookup;
+		$this->statsFactory = $statsFactory;
+		$this->urlUtils = $urlUtils;
+		$this->wikiPageFactory = $wikiPageFactory;
+		$this->mPODPartners = $this->getConfig()->get( 'CollectionPODPartners' );
 	}
 
+	/** @inheritDoc */
 	public function doesWrites() {
 		return true;
 	}
 
 	/**
-	 * @return string
+	 * @return Message
 	 */
 	public function getDescription() {
-		return $this->msg( 'coll-collection' )->escaped();
+		return $this->msg( 'coll-collection' );
 	}
 
 	/**
 	 * @param null|string $par
 	 */
 	public function execute( $par ) {
-		global $wgCollectionMaxArticles;
-
 		$out = $this->getOutput();
 		$request = $this->getRequest();
 
 		// support previous URLs (e.g. used in templates) which used the "$par" part
 		// (i.e. subpages of the Special page)
 		if ( $par ) {
-			if ( $request->wasPosted() ) { // don't redirect POST reqs
-				// TODO
-			}
+			// TODO: don't redirect POST reqs
+			// if ( $request->wasPosted() ) {
+			// }
 			$out->redirect( wfAppendQuery(
-				SkinTemplate::makeSpecialUrl( 'Book' ),
+				SkinComponentUtils::makeSpecialUrl( 'Book' ),
 				$request->appendQueryArray( [ 'bookcmd' => rtrim( $par, '/' ) ] )
 			) );
 			return;
 		}
 
-		switch ( $request->getVal( 'bookcmd', '' ) ) {
+		switch ( $request->getRawVal( 'bookcmd' ) ?? '' ) {
 			case 'book_creator':
 				$this->renderBookCreatorPage( $request->getVal( 'referer', '' ), $par );
 				return;
@@ -131,17 +148,17 @@ class SpecialCollection extends SpecialPage {
 				return;
 
 			case 'add_article':
-				if ( CollectionSession::countArticles() >= $wgCollectionMaxArticles ) {
+				if ( CollectionSession::countArticles() >= $this->getConfig()->get( 'CollectionMaxArticles' ) ) {
 					self::limitExceeded();
 					return;
 				}
-				$oldid = $request->getInt( 'oldid', 0 );
 				$title = Title::newFromText( $request->getVal( 'arttitle', '' ) );
 				if ( !$title ) {
 					return;
 				}
+				$oldid = $request->getInt( 'oldid', 0 );
 				if ( self::addArticle( $title, $oldid ) ) {
-					if ( $oldid == 0 ) {
+					if ( $oldid === 0 ) {
 						$redirectURL = $title->getFullURL();
 					} else {
 						$redirectURL = $title->getFullURL( 'oldid=' . $oldid );
@@ -156,13 +173,13 @@ class SpecialCollection extends SpecialPage {
 				return;
 
 			case 'remove_article':
-				$oldid = $request->getInt( 'oldid', 0 );
 				$title = Title::newFromText( $request->getVal( 'arttitle', '' ) );
 				if ( !$title ) {
 					return;
 				}
+				$oldid = $request->getInt( 'oldid', 0 );
 				if ( self::removeArticle( $title, $oldid ) ) {
-					if ( $oldid == 0 ) {
+					if ( $oldid === 0 ) {
 						$redirectURL = $title->getFullURL();
 					} else {
 						$redirectURL = $title->getFullURL( 'oldid=' . $oldid );
@@ -178,9 +195,9 @@ class SpecialCollection extends SpecialPage {
 
 			case 'clear_collection':
 				CollectionSession::clearCollection();
-				$redirect = $request->getVal( 'return_to' );
-				$redirectURL = SkinTemplate::makeSpecialUrl( 'Book' );
-				if ( !empty( $redirect ) ) {
+				$redirect = $request->getVal( 'return_to', '' );
+				$redirectURL = SkinComponentUtils::makeSpecialUrl( 'Book' );
+				if ( $redirect !== '' ) {
 					$title = Title::newFromText( $redirect );
 					if ( $title ) {
 						$redirectURL = $title->getFullURL();
@@ -194,34 +211,37 @@ class SpecialCollection extends SpecialPage {
 					$request->getText( 'collectionTitle', '' ),
 					$request->getText( 'collectionSubtitle', '' )
 				);
-				$out->redirect( SkinTemplate::makeSpecialUrl( 'Book' ) );
+				$out->redirect( SkinComponentUtils::makeSpecialUrl( 'Book' ) );
 				return;
 
 			case 'sort_items':
 				self::sortItems();
-				$out->redirect( SkinTemplate::makeSpecialUrl( 'Book' ) );
+				$out->redirect( SkinComponentUtils::makeSpecialUrl( 'Book' ) );
 				return;
 
 			case 'add_category':
 				$title = Title::makeTitleSafe( NS_CATEGORY, $request->getVal( 'cattitle', '' ) );
 				if ( !$title ) {
 					return;
-				} elseif ( self::addCategory( $title ) ) {
+				}
+
+				if ( self::addCategory( $title, $this->getConfig() ) ) {
 					self::limitExceeded();
 					return;
-				} else {
-					$out->redirect( $request->getVal( 'return_to', $title->getFullURL() ) );
 				}
+
+				$out->redirect( $request->getVal( 'return_to', $title->getFullURL() ) );
+
 				return;
 
 			case 'remove_item':
 				self::removeItem( $request->getInt( 'index', 0 ) );
-				$out->redirect( SkinTemplate::makeSpecialUrl( 'Book' ) );
+				$out->redirect( SkinComponentUtils::makeSpecialUrl( 'Book' ) );
 				return;
 
 			case 'move_item':
 				self::moveItem( $request->getInt( 'index', 0 ), $request->getInt( 'delta', 0 ) );
-				$out->redirect( SkinTemplate::makeSpecialUrl( 'Book' ) );
+				$out->redirect( SkinComponentUtils::makeSpecialUrl( 'Book' ) );
 				return;
 
 			case 'load_collection':
@@ -233,7 +253,8 @@ class SpecialCollection extends SpecialPage {
 					$out->redirect( $title->getFullURL() );
 					return;
 				}
-				if ( !CollectionSession::countArticles()
+				if (
+					!CollectionSession::countArticles()
 					|| $request->getVal( 'overwrite' )
 					|| $request->getVal( 'append' )
 				) {
@@ -242,7 +263,7 @@ class SpecialCollection extends SpecialPage {
 						CollectionSession::startSession();
 						CollectionSession::setCollection( $collection );
 						CollectionSession::enable();
-						$out->redirect( SkinTemplate::makeSpecialUrl( 'Book' ) );
+						$out->redirect( SkinComponentUtils::makeSpecialUrl( 'Book' ) );
 					}
 					return;
 				}
@@ -285,31 +306,6 @@ class SpecialCollection extends SpecialPage {
 				$this->download();
 				return;
 
-			case 'render_article':
-				$title = Title::newFromText( $request->getVal( 'arttitle', '' ) );
-				if ( !$title ) {
-					return;
-				}
-				$oldid = $request->getInt( 'oldid', 0 );
-				$collection = $this->makeCollection( $title, $oldid );
-				if ( $collection ) {
-					$this->applySettings( $collection, $request );
-					$this->renderCollection( $collection, $title, $request->getVal( 'writer', 'rl' ) );
-				}
-				return;
-
-			case 'render_collection':
-				$title = Title::newFromText( $request->getVal( 'colltitle', '' ) );
-				if ( !$title ) {
-					return;
-				}
-				$collection = $this->loadCollection( $title );
-				if ( $collection ) {
-					$this->applySettings( $collection, $request );
-					$this->renderCollection( $collection, $title, $request->getVal( 'writer', 'rl' ) );
-				}
-				return;
-
 			case 'post_zip':
 				$partner = $request->getVal( 'partner', 'pediapress' );
 				$this->postZip( CollectionSession::getCollection(), $partner );
@@ -340,22 +336,22 @@ class SpecialCollection extends SpecialPage {
 		$addselected = $request->getVal( 'addselected' );
 
 		if ( $request->getVal( 'resetbans' ) ) {
-			Suggest::run( 'resetbans' );
-		} elseif ( isset( $add ) ) {
-			Suggest::run( 'add', $add );
-		} elseif ( isset( $ban ) ) {
-			Suggest::run( 'ban', $ban );
-		} elseif ( isset( $remove ) ) {
-			Suggest::run( 'remove', $remove );
-		} elseif ( isset( $addselected ) ) {
+			Suggest::run( $this->getContext(), 'resetbans' );
+		} elseif ( $add !== null ) {
+			Suggest::run( $this->getContext(), 'add', $add );
+		} elseif ( $ban !== null ) {
+			Suggest::run( $this->getContext(), 'ban', $ban );
+		} elseif ( $remove !== null ) {
+			Suggest::run( $this->getContext(), 'remove', $remove );
+		} elseif ( $addselected !== null ) {
 			$articleList = $request->getArray( 'articleList' );
 			if ( $articleList !== null ) {
-				Suggest::run( 'addAll', $articleList );
+				Suggest::run( $this->getContext(), 'addAll', $articleList );
 			} else {
-				Suggest::run();
+				Suggest::run( $this->getContext() );
 			}
 		} else {
-			Suggest::run();
+			Suggest::run( $this->getContext() );
 		}
 	}
 
@@ -368,7 +364,7 @@ class SpecialCollection extends SpecialPage {
 		$user = $this->getUser();
 
 		if ( $request->getVal( 'abort' ) ) {
-			$out->redirect( SkinTemplate::makeSpecialUrl( 'Book' ) );
+			$out->redirect( SkinComponentUtils::makeSpecialUrl( 'Book' ) );
 			return;
 		}
 		if ( !$user->matchEditToken( $request->getVal( 'token' ) ) ) {
@@ -379,14 +375,14 @@ class SpecialCollection extends SpecialPage {
 		$prefixes = $this->getBookPagePrefixes();
 		$title = null;
 		if ( $colltype == 'personal' ) {
-			$collname = $request->getVal( 'pcollname' );
-			if ( !$user->isAllowed( 'collectionsaveasuserpage' ) || empty( $collname ) ) {
+			$collname = $request->getVal( 'pcollname', '' );
+			if ( !$user->isAllowed( 'collectionsaveasuserpage' ) || $collname === '' ) {
 				return;
 			}
 			$title = Title::newFromText( $prefixes['user-prefix'] . $collname );
 		} elseif ( $colltype == 'community' ) {
-			$collname = $request->getVal( 'ccollname' );
-			if ( !$user->isAllowed( 'collectionsaveascommunitypage' ) || empty( $collname ) ) {
+			$collname = $request->getVal( 'ccollname', '' );
+			if ( !$user->isAllowed( 'collectionsaveascommunitypage' ) || $collname === '' ) {
 				return;
 			}
 			$title = Title::newFromText( $prefixes['community-prefix'] . $collname );
@@ -401,8 +397,8 @@ class SpecialCollection extends SpecialPage {
 			$this->renderSaveOverwritePage(
 				$colltype,
 				$title,
-				$request->getVal( 'pcollname' ),
-				$request->getVal( 'ccollname' )
+				$request->getVal( 'pcollname' ) ?? '',
+				$request->getVal( 'ccollname' ) ?? ''
 			);
 		}
 	}
@@ -416,7 +412,7 @@ class SpecialCollection extends SpecialPage {
 		$out->enableOOUI();
 
 		$this->setHeaders();
-		$out->setPageTitle( $this->msg( 'coll-book_creator' ) );
+		$out->setPageTitleMsg( $this->msg( 'coll-book_creator' ) );
 
 		MessageBoxHelper::addModuleStyles( $out );
 		$out->addHTML( MessageBoxHelper::renderWarningBoxes() );
@@ -431,7 +427,7 @@ class SpecialCollection extends SpecialPage {
 
 		$form = new FormLayout( [
 			'method' => 'POST',
-			'action' => SkinTemplate::makeSpecialUrl(
+			'action' => SkinComponentUtils::makeSpecialUrl(
 				'Book',
 				[
 					'bookcmd' => 'start_book_creator',
@@ -478,12 +474,12 @@ class SpecialCollection extends SpecialPage {
 		$out->enableOOUI();
 
 		$this->setHeaders();
-		$out->setPageTitle( $this->msg( 'coll-book_creator_disable' ) );
+		$out->setPageTitleMsg( $this->msg( 'coll-book_creator_disable' ) );
 		$out->addWikiMsg( 'coll-book_creator_disable_text' );
 
 		$form = new FormLayout( [
 			'method' => 'POST',
-			'action' => SkinTemplate::makeSpecialUrl(
+			'action' => SkinComponentUtils::makeSpecialUrl(
 				'Book',
 				[
 					'bookcmd' => 'stop_book_creator',
@@ -543,31 +539,29 @@ class SpecialCollection extends SpecialPage {
 	}
 
 	private function renderSpecialPage() {
-		global $wgCollectionFormats, $wgCollectionRendererSettings,
-			$wgCollectionDisableDownloadSection;
-
 		if ( !CollectionSession::hasSession() ) {
 			CollectionSession::startSession();
 		}
 
 		$out = $this->getOutput();
+		$config = $this->getConfig();
 		MessageBoxHelper::addModuleStyles( $out );
 
 		$this->setHeaders();
 		$this->addHelpLink( 'Special:MyLanguage/Extension:Collection/Help' );
-		$out->setPageTitle( $this->msg( 'coll-manage_your_book' )->text() );
+		$out->setPageTitleMsg( $this->msg( 'coll-manage_your_book' ) );
 		$out->addModules( 'ext.collection' );
 		$out->addModuleStyles( [ 'mediawiki.hlist', 'ext.collection.bookcreator.styles' ] );
 		$out->addJsConfigVars( [
-			'wgCollectionDisableDownloadSection' => $wgCollectionDisableDownloadSection
+			'wgCollectionDisableDownloadSection' => $config->get( 'CollectionDisableDownloadSection' )
 		] );
 
-		$template = new CollectionPageTemplate();
+		$template = new CollectionPageTemplate( $this->getConfig() );
 		$template->set( 'context', $this->getContext() );
 		$template->set( 'collection', CollectionSession::getCollection() );
 		$template->set( 'podpartners', $this->mPODPartners );
-		$template->set( 'settings', $wgCollectionRendererSettings );
-		$template->set( 'formats', $wgCollectionFormats );
+		$template->set( 'settings', $config->get( 'CollectionRendererSettings' ) );
+		$template->set( 'formats', $config->get( 'CollectionFormats' ) );
 		$prefixes = $this->getBookPagePrefixes();
 		$template->set( 'user-book-prefix', $prefixes['user-prefix'] );
 		$template->set( 'community-book-prefix', $prefixes['community-prefix'] );
@@ -639,10 +633,10 @@ class SpecialCollection extends SpecialPage {
 		if ( !isset( $collection['items'] ) || !is_array( $collection['items'] ) ) {
 			$collection['items'] = [];
 		}
-		array_push( $collection['items'], [
+		$collection['items'][] = [
 			'type' => 'chapter',
 			'title' => $name,
-		] );
+		];
 		CollectionSession::setCollection( $collection );
 	}
 
@@ -690,7 +684,7 @@ class SpecialCollection extends SpecialPage {
 		$latest = $title->getLatestRevID();
 
 		$currentVersion = 0;
-		if ( $oldid == 0 ) {
+		if ( $oldid === 0 ) {
 			$currentVersion = 1;
 			$oldid = $latest;
 		}
@@ -760,46 +754,52 @@ class SpecialCollection extends SpecialPage {
 
 	/**
 	 * @param string $name
+	 * @param Config $config
 	 * @return bool
 	 */
-	public static function addCategoryFromName( $name ) {
+	public static function addCategoryFromName( $name, Config $config ) {
 		$title = Title::makeTitleSafe( NS_CATEGORY, $name );
-		return self::addCategory( $title );
+		return self::addCategory( $title, $config );
 	}
 
 	/**
 	 * @param Title $title
+	 * @param Config $config
 	 * @return bool
 	 */
-	private static function addCategory( $title ) {
-		global $wgCollectionMaxArticles, $wgCollectionArticleNamespaces;
-
-		$limit = $wgCollectionMaxArticles - CollectionSession::countArticles();
+	private static function addCategory( $title, Config $config ) {
+		$limit = $config->get( 'CollectionMaxArticles' ) - CollectionSession::countArticles();
 		if ( $limit <= 0 || !$title ) {
 			self::limitExceeded();
 			return false;
 		}
-		$db = wfGetDB( DB_REPLICA );
-		$tables = [ 'page', 'categorylinks' ];
-		$fields = [ 'page_namespace', 'page_title' ];
-		$options = [
-			'ORDER BY' => 'cl_type, cl_sortkey',
-			'LIMIT' => $limit + 1,
-		];
-		$where = [
-			'cl_from=page_id',
-			'cl_to' => $title->getDBkey(),
-		];
-		$res = $db->select( $tables, $fields, $where, __METHOD__, $options );
+
+		$dbr = MediaWikiServices::getInstance()
+			->getConnectionProvider()
+			->getReplicaDatabase( CategoryLinksTable::VIRTUAL_DOMAIN );
+
+		$qb = $dbr->newSelectQueryBuilder()
+			->select( [ 'page_namespace', 'page_title' ] )
+			->from( 'page' )
+			->join( 'categorylinks', null, 'cl_from=page_id' )
+			->join( 'linktarget', null, 'lt_id=cl_target_id' )
+			->where( [
+				'lt_title' => $title->getDBkey(),
+				'lt_namespace' => NS_CATEGORY,
+			] )
+			->orderBy( [ 'cl_type', 'cl_sortkey' ] )
+			->limit( $limit + 1 )
+			->caller( __METHOD__ );
 
 		$count = 0;
 		$limitExceeded = false;
-		foreach ( $res as $row ) {
+		$collectionArticleNamespaces = $config->get( 'CollectionArticleNamespaces' );
+		foreach ( $qb->fetchResultSet() as $row ) {
 			if ( ++$count > $limit ) {
 				$limitExceeded = true;
 				break;
 			}
-			if ( in_array( $row->page_namespace, $wgCollectionArticleNamespaces ) ) {
+			if ( in_array( $row->page_namespace, $collectionArticleNamespaces ) ) {
 				$articleTitle = Title::makeTitle( $row->page_namespace, $row->page_title );
 				if ( CollectionSession::findArticle( $articleTitle->getPrefixedText() ) == -1 ) {
 					self::addArticle( $articleTitle );
@@ -810,9 +810,8 @@ class SpecialCollection extends SpecialPage {
 	}
 
 	private static function limitExceeded() {
-		global $wgOut;
-
-		$wgOut->showErrorPage( 'coll-limit_exceeded_title', 'coll-limit_exceeded_text' );
+		$out = RequestContext::getMain()->getOutput();
+		$out->showErrorPage( 'coll-limit_exceeded_title', 'coll-limit_exceeded_text' );
 	}
 
 	/**
@@ -845,10 +844,11 @@ class SpecialCollection extends SpecialPage {
 		$collection = self::moveItemInCollection( $collection, $index, $delta );
 		if ( $collection === false ) {
 			return false;
-		} else {
-			CollectionSession::setCollection( $collection );
-			return true;
 		}
+
+		CollectionSession::setCollection( $collection );
+
+		return true;
 	}
 
 	/**
@@ -863,18 +863,19 @@ class SpecialCollection extends SpecialPage {
 			return false;
 		}
 		$items = $collection['items'];
-		if ( isset( $items[$swapIndex] ) && isset( $items[$index] ) ) {
-			$saved = $items[$swapIndex];
-			$collection['items'][$swapIndex] = $items[$index];
-			$collection['items'][$index] = $saved;
-			return $collection;
-		} else {
+		if ( !isset( $items[$swapIndex] ) || !isset( $items[$index] ) ) {
 			return false;
 		}
+
+		$saved = $items[$swapIndex];
+		$collection['items'][$swapIndex] = $items[$index];
+		$collection['items'][$index] = $saved;
+
+		return $collection;
 	}
 
 	/**
-	 * @param array $items
+	 * @param array<int,int> $items Mapping new to old positions, missing positions will be deleted
 	 */
 	public static function setSorting( array $items ) {
 		if ( !CollectionSession::hasSession() ) {
@@ -884,7 +885,11 @@ class SpecialCollection extends SpecialPage {
 		$old_items = $collection['items'];
 		$new_items = [];
 		foreach ( $items as $new_index => $old_index ) {
-			$new_items[$new_index] = $old_items[$old_index] ?? null;
+			// Fail-safe when the "setsorting" API is hit multiple times, but an old item is already
+			// deleted
+			if ( isset( $old_items[$old_index] ) ) {
+				$new_items[$new_index] = $old_items[$old_index];
+			}
 		}
 		$collection['items'] = $new_items;
 		CollectionSession::setCollection( $collection );
@@ -907,31 +912,25 @@ class SpecialCollection extends SpecialPage {
 			preg_match( '/^\s*\|\s*setting-([a-zA-Z0-9_-]+)\s*=\s*([^|]*)\s*$/', $line, $match )
 		) {
 			$collection['settings'][$match[ 1 ]] = $match[ 2 ];
-		} elseif ( substr( $line, 0, 1 ) == ';' ) { // chapter
+		} elseif ( substr( $line, 0, 1 ) == ';' ) {
+			// chapter
 			return [
 				'type' => 'chapter',
 				'title' => trim( substr( $line, 1 ) ),
 			];
-		} elseif ( substr( $line, 0, 1 ) == ':' ) { // article
+		} elseif ( substr( $line, 0, 1 ) == ':' ) {
+			// article
 			$articleTitle = trim( substr( $line, 1 ) );
 			if ( preg_match( '/^\[\[:?(.*?)(\|(.*?))?\]\]$/', $articleTitle, $match ) ) {
 				$articleTitle = $match[1];
-				if ( isset( $match[3] ) ) {
-					$displayTitle = $match[3];
-				} else {
-					$displayTitle = null;
-				}
+				$displayTitle = $match[3] ?? null;
 				$oldid = 0;
 				$currentVersion = 1;
 			} elseif (
 				preg_match( '/^\[\{\{fullurl:(.*?)\|oldid=(.*?)\}\}\s+(.*?)\]$/', $articleTitle, $match )
 			) {
 				$articleTitle = $match[1];
-				if ( isset( $match[3] ) ) {
-					$displayTitle = $match[3];
-				} else {
-					$displayTitle = null;
-				}
+				$displayTitle = $match[3] ?? null;
 				$oldid = (int)$match[2];
 				$currentVersion = 0;
 			} else {
@@ -947,9 +946,7 @@ class SpecialCollection extends SpecialPage {
 				return null;
 			}
 
-			$revision = MediaWikiServices::getInstance()
-				->getRevisionLookup()
-				->getRevisionByTitle( $articleTitle, $oldid );
+			$revision = $this->revisionLookup->getRevisionByTitle( $articleTitle, $oldid );
 			if ( !$revision ) {
 				return null;
 			}
@@ -1002,7 +999,7 @@ class SpecialCollection extends SpecialPage {
 			$items = $collection['items'];
 		}
 
-		$page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle( $title );
+		$page = $this->wikiPageFactory->newFromTitle( $title );
 		$lines = preg_split(
 			'/[\r\n]+/',
 			$page->getContent()->getNativeData()
@@ -1120,7 +1117,7 @@ class SpecialCollection extends SpecialPage {
 		if ( $response->get( 'is_cached' ) ) {
 			$query .= '&is_cached=1';
 		}
-		$redirect = SkinTemplate::makeSpecialUrl( 'Book', $query );
+		$redirect = SkinComponentUtils::makeSpecialUrl( 'Book', $query );
 		$this->getOutput()->redirect( $redirect );
 	}
 
@@ -1144,14 +1141,13 @@ class SpecialCollection extends SpecialPage {
 		if ( $response->get( 'is_cached' ) ) {
 			$query .= '&is_cached=1';
 		}
-		$this->getOutput()->redirect( SkinTemplate::makeSpecialUrl( 'Book', $query ) );
+		$this->getOutput()->redirect( SkinComponentUtils::makeSpecialUrl( 'Book', $query ) );
 	}
 
 	private function renderRenderingPage() {
 		$this->setHeaders();
 		$request = $this->getRequest();
 		$out = $this->getOutput();
-		$stats = MediaWikiServices::getInstance()->getStatsdDataFactory();
 
 		$collectionId = $request->getVal( 'collection_id' );
 		$writer = $request->getVal( 'writer' );
@@ -1159,7 +1155,8 @@ class SpecialCollection extends SpecialPage {
 
 		$result = CollectionRenderingAPI::instance( $writer )->getRenderStatus( $collectionId );
 		if ( !$this->handleResult( $result ) ) {
-			return; // FIXME?
+			 // FIXME?
+			return;
 		}
 
 		$query = 'collection_id=' . urlencode( $collectionId )
@@ -1173,11 +1170,11 @@ class SpecialCollection extends SpecialPage {
 					'refresh-nojs',
 					'<meta http-equiv="refresh" content="2" />'
 				);
-				$out->addInlineScript( 'var collection_id = "' . urlencode( $collectionId ) . '";' );
-				$out->addInlineScript( 'var writer = "' . urlencode( $writer ) . '";' );
+				$out->addInlineScript( 'var collection_id = ' . Html::encodeJsVar( urlencode( $collectionId ) ) . ';' );
+				$out->addInlineScript( 'var writer = ' . Html::encodeJsVar( urlencode( $writer ) ) . ';' );
 				$out->addInlineScript( 'var collection_rendering = true;' );
 				$out->addModules( 'ext.collection' );
-				$out->setPageTitle( $this->msg( 'coll-rendering_title' ) );
+				$out->setPageTitleMsg( $this->msg( 'coll-rendering_title' ) );
 
 				$statusText = $result->get( 'status', 'status' );
 				if ( $statusText ) {
@@ -1196,7 +1193,7 @@ class SpecialCollection extends SpecialPage {
 					$status = '';
 				}
 
-				$template = new CollectionRenderingTemplate();
+				$template = new CollectionRenderingTemplate( $this->getConfig() );
 				$template->set( 'status', $status );
 				$progress = $result->get( 'status', 'progress' );
 				if ( !$progress ) {
@@ -1204,17 +1201,20 @@ class SpecialCollection extends SpecialPage {
 				}
 				$template->set( 'progress', $progress );
 				$out->addTemplate( $template );
-				$stats->increment( 'collection.renderingpage.pending' );
+				$this->statsFactory->getCounter( 'collection_renderingpage_total' )
+					->setLabel( 'status', 'pending' )
+					->copyToStatsdAt( 'collection.renderingpage.pending' )
+					->increment();
 				break;
 
 			case 'finished':
-				$out->setPageTitle( $this->msg( 'coll-rendering_finished_title' ) );
+				$out->setPageTitleMsg( $this->msg( 'coll-rendering_finished_title' ) );
 
-				$template = new CollectionFinishedTemplate();
+				$template = new CollectionFinishedTemplate( $this->getConfig() );
 				$template->set(
 					'download_url',
-					wfExpandUrl(
-						SkinTemplate::makeSpecialUrl( 'Book', 'bookcmd=download&' . $query ),
+					$this->urlUtils->expand(
+						SkinComponentUtils::makeSpecialUrl( 'Book', 'bookcmd=download&' . $query ),
 						PROTO_CURRENT
 					)
 				);
@@ -1223,11 +1223,14 @@ class SpecialCollection extends SpecialPage {
 				$template->set( 'query', $query );
 				$template->set( 'return_to', $return_to );
 				$out->addTemplate( $template );
-				$stats->increment( 'collection.renderingpage.finished' );
+				$this->statsFactory->getCounter( 'collection_renderingpage_total' )
+					->setLabel( 'status', 'finished' )
+					->copyToStatsdAt( 'collection.renderingpage.finished' )
+					->increment();
 				break;
 
 			case 'failed':
-				$out->setPageTitle( $this->msg( 'coll-rendering_failed_title' ) );
+				$out->setPageTitleMsg( $this->msg( 'coll-rendering_failed_title' ) );
 				$statusText = $result->get( 'status', 'status' );
 				if ( $statusText ) {
 					$status = $this->msg( 'coll-rendering_failed_status', $statusText )->text();
@@ -1235,23 +1238,27 @@ class SpecialCollection extends SpecialPage {
 					$status = '';
 				}
 
-				$template = new CollectionFailedTemplate();
+				$template = new CollectionFailedTemplate( $this->getConfig() );
 				$template->set( 'status', $status );
 				$template->set( 'query', $query );
 				$template->set( 'return_to', $return_to );
 				$out->addTemplate( $template );
-				$stats->increment( 'collection.renderingpage.failed' );
+				$this->statsFactory->getCounter( 'collection_renderingpage_total' )
+					->setLabel( 'status', 'failed' )
+					->copyToStatsdAt( 'collection.renderingpage.failed' )
+					->increment();
 				break;
 
 			default:
-				$stats->increment( 'collection.renderingpage.unknown' );
-				throw new Exception( __METHOD__ . "(): unknown state '{$result->get( 'state' )}'" );
+				$this->statsFactory->getCounter( 'collection_renderingpage_total' )
+					->setLabel( 'status', 'unknown' )
+					->copyToStatsdAt( 'collection.renderingpage.unknown' )
+					->increment();
+				throw new UnexpectedValueException( __METHOD__ . "(): unknown state '{$result->get( 'state' )}'" );
 		}
 	}
 
 	private function download() {
-		global $wgCollectionContentTypeToFilename;
-
 		$request = $this->getRequest();
 		$collectionId = $request->getVal( 'collection_id' );
 		$writer = $request->getVal( 'writer' );
@@ -1263,7 +1270,7 @@ class SpecialCollection extends SpecialPage {
 		$info = false;
 		$url = $r->get( 'url' );
 		if ( $url ) {
-			$req = MediaWikiServices::getInstance()->getHttpRequestFactory()->create( $url, [], __METHOD__ );
+			$req = $this->httpRequestFactory->create( $url, [], __METHOD__ );
 			$req->setCallback( function ( $fh, $content ) {
 				return fwrite( $this->tempfile, $content );
 			} );
@@ -1295,13 +1302,13 @@ class SpecialCollection extends SpecialPage {
 		if ( $content_disposition ) {
 			header( 'Content-Disposition: ' . $content_disposition );
 		} else {
-			$ct_enc = explode( ';', $content_type );
-			$ct = $ct_enc[0];
-			if ( isset( $wgCollectionContentTypeToFilename[$ct] ) ) {
+			$collectionContentTypeToFilename = $this->getConfig()->get( 'CollectionContentTypeToFilename' );
+			$mimeType = explode( ';', $content_type )[0];
+			if ( isset( $collectionContentTypeToFilename[$mimeType] ) ) {
 				header(
 					'Content-Disposition: ' .
 					'inline; filename=' .
-					$wgCollectionContentTypeToFilename[$ct]
+					$collectionContentTypeToFilename[$mimeType]
 				);
 			}
 		}
@@ -1331,42 +1338,11 @@ class SpecialCollection extends SpecialPage {
 			$article['revision'] = (string)$oldid;
 		}
 
-		$revision = MediaWikiServices::getInstance()
-			->getRevisionLookup()
-			->getRevisionByTitle( $title, $oldid );
+		$revision = $this->revisionLookup->getRevisionByTitle( $title, $oldid );
 		if ( $revision ) {
 			$article['timestamp'] = wfTimestamp( TS_UNIX, $revision->getTimestamp() );
 		}
 		return [ 'items' => [ $article ] ];
-	}
-
-	/**
-	 * Apply query string parameters to the given collection.
-	 * Use defaults specified in $wgCollectionRendererSettings.
-	 * @param array &$collection
-	 * @param WebRequest &$request
-	 */
-	private function applySettings( &$collection, &$request ) {
-		global $wgCollectionRendererSettings;
-		if ( !isset( $collection['settings'] ) ) {
-			$collection['settings'] = [];
-		}
-		foreach ( $wgCollectionRendererSettings as $key => $desc ) {
-			if ( $desc['type'] != 'select' ) {
-				continue;
-			}
-			$val = $request->getVal( $key );
-			if ( !isset( $collections['settings'][$key] ) ) {
-				$collection['settings'][$key] = $desc['default'];
-			}
-			if ( $val !== null ) {
-				foreach ( $desc['options'] as $ignore => $valid ) {
-					if ( $val == $valid ) {
-						$collection['settings'][$key] = $valid;
-					}
-				}
-			}
-		}
 	}
 
 	/**
@@ -1399,9 +1375,9 @@ class SpecialCollection extends SpecialPage {
 	private function renderSaveOverwritePage( $colltype, $title, $pcollname, $ccollname ) {
 		$this->setHeaders();
 		$out = $this->getOutput();
-		$out->setPageTitle( $this->msg( 'coll-save_collection' ) );
+		$out->setPageTitleMsg( $this->msg( 'coll-save_collection' ) );
 
-		$template = new CollectionSaveOverwriteTemplate();
+		$template = new CollectionSaveOverwriteTemplate( $this->getConfig() );
 		$template->set( 'title', $title );
 		$template->set( 'pcollname', $pcollname );
 		$template->set( 'ccollname', $ccollname );
@@ -1415,9 +1391,9 @@ class SpecialCollection extends SpecialPage {
 	 */
 	private function renderLoadOverwritePage( $title ) {
 		$this->setHeaders();
-		$this->getOutput()->setPageTitle( $this->msg( 'coll-load_collection' ) );
+		$this->getOutput()->setPageTitleMsg( $this->msg( 'coll-load_collection' ) );
 
-		$template = new CollectionLoadOverwriteTemplate();
+		$template = new CollectionLoadOverwriteTemplate( $this->getConfig() );
 		$template->set( 'output', $this->getOutput() );
 		$template->set( 'title', $title );
 		$this->getOutput()->addTemplate( $template );
@@ -1435,7 +1411,8 @@ class SpecialCollection extends SpecialPage {
 
 		$output = $this->getOutput();
 		MessageBoxHelper::addModuleStyles( $output );
-		$output->prepareErrorPage( $output->msg( 'coll-request_failed_title' ) );
+		$output->prepareErrorPage();
+		$output->setPageTitleMsg( $output->msg( 'coll-request_failed_title' ) );
 		$output->addHTML( MessageBoxHelper::renderWarningBoxes() );
 		$output->addWikiMsgArray( 'coll-request_failed_msg', [] );
 		$output->returnToMain();
@@ -1443,6 +1420,7 @@ class SpecialCollection extends SpecialPage {
 		return false;
 	}
 
+	/** @inheritDoc */
 	protected function getGroupName() {
 		return 'pagetools';
 	}

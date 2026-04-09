@@ -22,27 +22,47 @@
 
 namespace MediaWiki\Extension\Collection;
 
-use Linker;
+use MediaWiki\Config\Config;
+use MediaWiki\Context\IContextSource;
+use MediaWiki\Hook\SidebarBeforeOutputHook;
+use MediaWiki\Hook\SiteNoticeAfterHook;
+use MediaWiki\Html\Html;
+use MediaWiki\Html\TemplateParser;
+use MediaWiki\MainConfigNames;
+use MediaWiki\MediaWikiServices;
+use MediaWiki\Output\Hook\OutputPageCheckLastModifiedHook;
+use MediaWiki\Output\OutputPage;
 use MediaWiki\Session\SessionManager;
-use Skin;
-use SpecialPage;
-use TemplateParser;
-use Title;
-use Xml;
+use MediaWiki\Skin\Skin;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Title\Title;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
-class Hooks {
+class Hooks implements
+	SidebarBeforeOutputHook,
+	SiteNoticeAfterHook,
+	OutputPageCheckLastModifiedHook
+{
+	private Config $config;
+
+	public function __construct(
+		Config $config
+	) {
+		$this->config = $config;
+	}
+
 	/**
 	 * Callback for SidebarBeforeOutput hook
 	 *
 	 * @param Skin $skin
 	 * @param array &$sidebar
 	 */
-	public static function onSidebarBeforeOutput( Skin $skin, &$sidebar ) {
-		global $wgCollectionPortletForLoggedInUsersOnly;
+	public function onSidebarBeforeOutput( $skin, &$sidebar ): void {
+		$portletForLoggedInUsersOnly = $this->config->get( 'CollectionPortletForLoggedInUsersOnly' );
 
-		if ( !$wgCollectionPortletForLoggedInUsersOnly || $skin->getUser()->isRegistered() ) {
+		if ( !$portletForLoggedInUsersOnly || $skin->getUser()->isNamed() ) {
 
-			$portlet = self::getPortlet( $skin );
+			$portlet = $this->getPortlet( $skin );
 
 			if ( $portlet ) {
 				// Unset 'print' item. We have moved it to our own section.
@@ -61,11 +81,7 @@ class Hooks {
 	 *
 	 * @return array[]|false
 	 */
-	public static function getPortlet( $sk ) {
-		global $wgCollectionArticleNamespaces;
-		global $wgCollectionFormats;
-		global $wgCollectionPortletFormats;
-
+	private function getPortlet( $sk ) {
 		$title = $sk->getTitle();
 
 		if ( $title === null || !$title->exists() ) {
@@ -74,13 +90,13 @@ class Hooks {
 
 		$namespace = $title->getNamespace();
 
-		if ( !in_array( $namespace, $wgCollectionArticleNamespaces )
+		if ( !in_array( $namespace, $this->config->get( 'CollectionArticleNamespaces' ) )
 			&& $namespace != NS_CATEGORY ) {
 			return false;
 		}
 
-		$action = $sk->getRequest()->getVal( 'action', 'view' );
-		if ( $action != 'view' && $action != 'purge' ) {
+		$action = $sk->getRequest()->getRawVal( 'action' ) ?? 'view';
+		if ( $action !== 'view' && $action !== 'purge' ) {
 			return false;
 		}
 
@@ -90,7 +106,7 @@ class Hooks {
 		if ( !Session::isEnabled() ) {
 			if ( !$sk->getConfig()->get( 'CollectionDisableSidebarLink' ) ) {
 				$out[] = [
-					'text' => $sk->msg( 'coll-create_a_book' )->escaped(),
+					'text' => $sk->msg( 'coll-create_a_book' )->text(),
 					'id' => 'coll-create_a_book',
 					'href' => $booktitle->getLocalURL(
 						[ 'bookcmd' => 'book_creator', 'referer' => $title->getPrefixedText() ]
@@ -123,17 +139,18 @@ class Hooks {
 			$params['oldid'] = $title->getLatestRevID();
 		}
 
-		foreach ( $wgCollectionPortletFormats as $writer ) {
+		$formats = $this->config->get( 'CollectionFormats' );
+		foreach ( $this->config->get( 'CollectionPortletFormats' ) as $writer ) {
 			$params['writer'] = $writer;
 			$out[] = [
-				'text' => $sk->msg( 'coll-download_as', $wgCollectionFormats[$writer] )->escaped(),
+				'text' => $sk->msg( 'coll-download_as', $formats[$writer] )->text(),
 				'id' => 'coll-download-as-' . $writer,
 				'href' => $booktitle->getLocalURL( $params ),
 			];
 		}
 
 		// Move the 'printable' link into our section for consistency
-		if ( $action == 'view' || $action == 'purge' ) {
+		if ( $action === 'view' || $action === 'purge' ) {
 			if ( !$sk->getOutput()->isPrintable() ) {
 				$out[] = [ 'text' => $sk->msg( 'printableversion' )->text(),
 					'id' => 't-print',
@@ -149,17 +166,13 @@ class Hooks {
 	 * Callback for hook SiteNoticeAfter
 	 * @param string &$siteNotice
 	 * @param Skin $skin
-	 * @return bool
 	 */
-	public static function siteNoticeAfter( &$siteNotice, $skin ) {
-		global $wgCollectionArticleNamespaces;
-
+	public function onSiteNoticeAfter( &$siteNotice, $skin ) {
 		$request = $skin->getRequest();
-		$title = $skin->getTitle();
 
-		$action = $request->getVal( 'action' );
-		if ( $action != '' && $action != 'view' && $action != 'purge' ) {
-			return true;
+		$action = $request->getRawVal( 'action' ) ?? 'view';
+		if ( $action !== 'view' && $action !== 'purge' ) {
+			return;
 		}
 
 		$session = SessionManager::getGlobalSession();
@@ -169,69 +182,71 @@ class Hooks {
 			!isset( $session['wsCollection']['enabled'] ) ||
 			!$session['wsCollection']['enabled']
 		) {
-			return true;
+			return;
 		}
 
+		$title = $skin->getTitle();
 		if ( $title->isSpecial( 'Book' ) ) {
 			$cmd = $request->getVal( 'bookcmd', '' );
 			if ( $cmd == 'suggest' ) {
-				$siteNotice .= self::renderBookCreatorBox( $title, 'suggest' );
+				$siteNotice .= $this->renderBookCreatorBox( $skin, 'suggest' );
 			} elseif ( $cmd == '' ) {
-				$siteNotice .= self::renderBookCreatorBox( $title, 'showbook' );
+				$siteNotice .= $this->renderBookCreatorBox( $skin, 'showbook' );
 			}
-			return true;
+			return;
 		}
 
 		if ( !$title->exists() ) {
-			return true;
+			return;
 		}
 
 		$namespace = $title->getNamespace();
-		if ( !in_array( $namespace, $wgCollectionArticleNamespaces )
+		if ( !in_array( $namespace, $this->config->get( 'CollectionArticleNamespaces' ) )
 			&& $namespace != NS_CATEGORY ) {
-			return true;
+			return;
 		}
 
-		$siteNotice .= self::renderBookCreatorBox( $title );
-		return true;
+		$siteNotice .= $this->renderBookCreatorBox( $skin );
 	}
 
 	/**
-	 * @param Title $title
+	 * @param IContextSource $context
 	 * @param string $mode
 	 * @return string
 	 */
-	public static function renderBookCreatorBox( Title $title, $mode = '' ) {
-		global $wgOut, $wgExtensionAssetsPath, $wgRequest;
+	private function renderBookCreatorBox( IContextSource $context, $mode = '' ) {
 		$templateParser = new TemplateParser( dirname( __DIR__ ) . '/templates' );
 
-		$imagePath = "$wgExtensionAssetsPath/Collection/images";
+		$imagePath = $context->getConfig()->get( MainConfigNames::ExtensionAssetsPath ) . '/Collection/images';
+		$title = $context->getTitle();
 		$ptext = $title->getPrefixedText();
-		$oldid = $wgRequest->getInt( 'oldid', 0 );
+		$oldid = $context->getRequest()->getInt( 'oldid', 0 );
 		if ( $oldid == $title->getLatestRevID() ) {
 			$oldid = 0;
 		}
 
-		$wgOut->addModules( 'ext.collection.bookcreator' );
-		$wgOut->addModuleStyles( 'ext.collection.bookcreator.styles' );
+		$out = $context->getOutput();
+		$out->addModules( 'ext.collection.bookcreator' );
+		$out->addModuleStyles( 'ext.collection.bookcreator.styles' );
 
 		$addRemoveState = $mode;
+		$helpPage = Title::newFromText( $context->msg( 'coll-helppage' )->text() );
 
 		return $templateParser->processTemplate( 'create-book', [
 			"actionsHtml" => self::getBookCreatorBoxContent( $title, $addRemoveState, $oldid ),
 			"imagePath" => $imagePath,
-			"title" => wfMessage( 'coll-book_creator' )->text(),
+			"title" => $context->msg( 'coll-book_creator' )->text(),
 			"disable" => [
 				"url" => SpecialPage::getTitleFor( 'Book' )->getLocalUrl(
 					[ 'bookcmd' => 'stop_book_creator', 'referer' => $ptext ]
 				),
-				"title" => wfMessage( 'coll-book_creator_disable_tooltip' )->text(),
-				"label" => wfMessage( 'coll-disable' )->escaped(),
+				"title" => $context->msg( 'coll-book_creator_disable_tooltip' )->text(),
+				"label" => $context->msg( 'coll-disable' )->escaped(),
 			],
 			"help" => [
-				"url" => Title::newFromText( wfMessage( 'coll-helppage' )->text() )->getLocalUrl(),
-				"label" => wfMessage( 'coll-help' )->escaped(),
-				"title" => wfMessage( 'coll-help_tooltip' )->text(),
+				"url" => $helpPage ? $helpPage->getLocalUrl() : '',
+				"label" => $context->msg( 'coll-help' )->escaped(),
+				"title" => $context->msg( 'coll-help_tooltip' )->text(),
 				"icon" => $imagePath . '/silk-help.png',
 			]
 		] );
@@ -244,9 +259,9 @@ class Hooks {
 	 * @return string
 	 */
 	public static function getBookCreatorBoxContent( Title $title, $hint = null, $oldid = null ) {
-		global $wgExtensionAssetsPath;
+		$path = MediaWikiServices::getInstance()->getMainConfig()->get( MainConfigNames::ExtensionAssetsPath );
 
-		$imagePath = "$wgExtensionAssetsPath/Collection/images";
+		$imagePath = "$path/Collection/images";
 
 		return self::getBookCreatorBoxAddRemoveLink( $imagePath, $hint, $title, $oldid )
 			. self::getBookCreatorBoxShowBookLink( $imagePath, $hint )
@@ -270,9 +285,9 @@ class Hooks {
 		$ptext = $title->getPrefixedText();
 
 		if ( $hint == 'suggest' || $hint == 'showbook' ) {
-			return Xml::tags( 'span',
+			return Html::rawElement( 'span',
 				[ 'style' => 'color: #777;' ],
-				Xml::element( 'img',
+				Html::element( 'img',
 					[
 						'src' => "$imagePath/disabled.png",
 						'alt' => '',
@@ -295,7 +310,7 @@ class Hooks {
 				"mw.config.get('wgTitle')]); return false;";
 		} else {
 			$collectionArgsJs = "mw.config.get('wgNamespaceNumber'), mw.config.get('wgTitle'), " .
-				Xml::encodeJsVar( $oldid );
+				Html::encodeJsVar( $oldid );
 			if ( $hint == 'addarticle'
 				|| ( $hint == '' && Session::findArticle( $ptext, $oldid ) == -1 ) ) {
 				$id = 'coll-add_article';
@@ -313,10 +328,10 @@ class Hooks {
 				$onclick = "collectionCall('removearticle', " . $collectionArgsJs . "); return false;";
 			}
 		}
-
-		return Linker::linkKnown(
+		$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
+		return $linkRenderer->makeKnownLink(
 			SpecialPage::getTitleFor( 'Book' ),
-			Xml::element( 'img',
+			new HtmlArmor( Html::element( 'img',
 				[
 					'src' => "$imagePath/$icon",
 					'alt' => '',
@@ -324,7 +339,7 @@ class Hooks {
 					'height' => '16',
 				]
 			)
-			. '&#160;' . wfMessage( $captionMsg )->escaped(),
+			. '&#160;' . wfMessage( $captionMsg )->escaped() ),
 			[
 				'id' => $id,
 				'rel' => 'nofollow',
@@ -344,11 +359,11 @@ class Hooks {
 		$numArticles = Session::countArticles();
 
 		if ( $hint == 'showbook' ) {
-			return Xml::tags( 'strong',
+			return Html::rawElement( 'strong',
 				[
 					'class' => 'collection-creatorbox-iconlink',
 				],
-				Xml::element( 'img',
+				Html::element( 'img',
 					[
 						'src' => "$imagePath/silk-book_open.png",
 						'alt' => '',
@@ -357,12 +372,14 @@ class Hooks {
 					]
 				)
 				. '&#160;' . wfMessage( 'coll-show_collection' )->escaped()
+				// @todo FIXME: Hard coded parentheses.
 				. ' (' . wfMessage( 'coll-n_pages' )->numParams( $numArticles )->escaped() . ')'
-			); // @todo FIXME: Hard coded parentheses.
+			);
 		} else {
-			return Linker::linkKnown(
+			$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
+			return $linkRenderer->makeLink(
 				SpecialPage::getTitleFor( 'Book' ),
-				Xml::element( 'img',
+				new HtmlArmor( Html::element( 'img',
 					[
 						'src' => "$imagePath/silk-book_open.png",
 						'alt' => '',
@@ -371,13 +388,14 @@ class Hooks {
 					]
 				)
 				. '&#160;' . wfMessage( 'coll-show_collection' )->escaped()
-					. ' (' . wfMessage( 'coll-n_pages' )->numParams( $numArticles )->escaped() . ')',
+					// @todo FIXME: Hard coded parentheses.
+					. ' (' . wfMessage( 'coll-n_pages' )->numParams( $numArticles )->escaped() . ')' ),
 				[
 					'rel' => 'nofollow',
 					'title' => wfMessage( 'coll-show_collection_tooltip' )->text(),
 					'class' => 'collection-creatorbox-iconlink',
 				]
-			); // @todo FIXME: Hard coded parentheses.
+			);
 		}
 	}
 
@@ -392,11 +410,11 @@ class Hooks {
 		}
 
 		if ( $hint == 'suggest' ) {
-			return Xml::tags( 'strong',
+			return Html::rawElement( 'strong',
 				[
 					'class' => 'collection-creatorbox-iconlink',
 				],
-				Xml::element( 'img',
+				Html::element( 'img',
 					[
 						'src' => "$imagePath/silk-wand.png",
 						'alt' => '',
@@ -408,9 +426,10 @@ class Hooks {
 				. '&#160;' . wfMessage( 'coll-make_suggestions' )->escaped()
 			);
 		} else {
-			return Linker::linkKnown(
+			$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
+			return $linkRenderer->makeLink(
 				SpecialPage::getTitleFor( 'Book' ),
-				Xml::element( 'img',
+				new HtmlArmor( Html::element( 'img',
 					[
 						'src' => "$imagePath/silk-wand.png",
 						'alt' => '',
@@ -419,7 +438,7 @@ class Hooks {
 						'style' => 'vertical-align: text-bottom',
 					]
 				)
-				. '&#160;' . wfMessage( 'coll-make_suggestions' )->escaped(),
+				. '&#160;' . wfMessage( 'coll-make_suggestions' )->escaped() ),
 				[
 					'rel' => 'nofollow',
 					'title' => wfMessage( 'coll-make_suggestions_tooltip' )->text(),
@@ -432,14 +451,13 @@ class Hooks {
 
 	/**
 	 * OutputPageCheckLastModified hook
-	 * @param array $modifiedTimes
-	 * @return bool
+	 * @param array &$modifiedTimes
+	 * @param OutputPage $out
 	 */
-	public static function checkLastModified( $modifiedTimes ) {
+	public function onOutputPageCheckLastModified( &$modifiedTimes, $out ) {
 		$session = SessionManager::getGlobalSession();
 		if ( isset( $session['wsCollection']['timestamp'] ) ) {
 			$modifiedTimes['collection'] = $session['wsCollection']['timestamp'];
 		}
-		return true;
 	}
 }

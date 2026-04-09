@@ -23,7 +23,7 @@
 	"coll-collection": "წიგნი",
 	"coll-collections": "წიგნები",
 	"coll-unknown_subpage_title": "უცნობი ქვეგვერდი",
-	"coll-unknown_subpage_text": "[[Special:Book|წიგნის]] ეს ქვეგვერდები არ არსებობს",
+	"coll-unknown_subpage_text": "[[Special:Book|წიგნის]] ქვეგვერდი არ არსებობს.",
 	"coll-couldnotaddarticle_title": "შეუძლებელია ვიკი-გვერდის დამატება",
 	"coll-couldnotaddarticle_msg": "შეუძლებელია ვიკი-გვერდის დამატება.",
 	"coll-couldnotremovearticle_title": "შეუძლებელია ვიკი-გვერდის მოშორება",
@@ -37,10 +37,10 @@
 	"coll-format_label": "ფორმატი:",
 	"coll-remove": "წაშლა",
 	"coll-show": "ჩვენება",
-	"coll-move_to_top": "ასწიეთ",
-	"coll-move_up": "ჩაუშვითშ",
-	"coll-move_down": "ქვემოთ გადატანა",
-	"coll-move_to_bottom": "ფსკერამდე ჩასვლა",
+	"coll-move_to_top": "თავში აწევა",
+	"coll-move_up": "ზემოთ აწევა",
+	"coll-move_down": "ქვემოთ დაწევა",
+	"coll-move_to_bottom": "ბოლოში დაწევა",
 	"coll-title": "სათაური:",
 	"coll-subtitle": "ქვესათაური:",
 	"coll-contents": "შინაარსი",
@@ -170,6 +170,5 @@
 	"coll-attribution-anons": "ანონიმი: $1",
 	"coll-attribution-page": "<h1>ტექსტის და გამოსახულების წყაროები, ავტორები და ლიცენზიები</h1>\n<h2>ტექსტი</h2>\n$1<h2>გამოსახულებები</h2>\n$2\n<h2>მასალის ლიცენზია</h2>\n$3",
 	"coll-article-attribution": "<b>$1</b> <i>წყარო:</i> $2 <i>ავტორები:</i> $3",
-	"coll-image-attribution": "<b>$1</b> <i>წყარო:</i> $2 <i>ლიცენზია:</i> $3 <i>ავტორები:</i> $4 <i>მხატვარი:</i> $5",
-	"coll-warning-learn-more": "გაიგეთ მეტი"
+	"coll-image-attribution": "<b>$1</b> <i>წყარო:</i> $2 <i>ლიცენზია:</i> $3 <i>ავტორები:</i> $4 <i>მხატვარი:</i> $5"
 }

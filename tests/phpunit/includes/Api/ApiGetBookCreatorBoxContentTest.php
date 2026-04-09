@@ -1,5 +1,8 @@
 <?php
 
+use MediaWiki\Tests\Api\ApiTestCase;
+use MediaWiki\Title\Title;
+
 /**
  * Tests for Collection api.php?action=collection&submodule=getbookcreatorboxcontent
  *

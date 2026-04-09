@@ -22,8 +22,8 @@
 
 namespace MediaWiki\Extension\Collection;
 
-use OutputPage;
-use TemplateParser;
+use MediaWiki\Html\Html;
+use MediaWiki\Output\OutputPage;
 
 /**
  * A helper class to easily handle extra styles and render html for messages boxes informing
@@ -47,7 +47,7 @@ class MessageBoxHelper {
 		] );
 		$out->addModuleStyles( [
 			'mediawiki.hlist',
-			'ext.collection.bookcreator.messageBox.styles',
+			'mediawiki.codex.messagebox.styles',
 			'ext.collection.bookcreator.messageBox.icons',
 		] );
 	}
@@ -58,17 +58,14 @@ class MessageBoxHelper {
 	 * @return string Generated HTML
 	 */
 	public static function renderWarningBoxes() {
-		$templateParser = new TemplateParser( __DIR__ . DIRECTORY_SEPARATOR . '..'
-			. DIRECTORY_SEPARATOR . 'templates' );
-
-		$args = [
-			"warning_title" => wfMessage( 'coll-warning-disable-pdf-title' )->text(),
-			"warning_text" => wfMessage( 'coll-warning-disable-pdf-text' )->text(),
-			"warning_learn_more" => wfMessage( 'coll-warning-learn-more' )->text(),
-			"notice_title" => wfMessage( 'coll-notice-download-pdf-title' )->text(),
-			"notice_text" => wfMessage( 'coll-notice-download-pdf-text' )->parse()
-		];
-		return $templateParser->processTemplate( 'warning', $args );
+		return Html::noticeBox(
+			Html::element( 'h5', [
+				'class' => 'collection-box-heading collection-icon-info',
+			], wfMessage( 'coll-notice-download-pdf-title' )->text() )
+			. Html::rawElement( 'p', [ 'class' => 'notice-text' ],
+				wfMessage( 'coll-notice-download-pdf-text' )->parse() ),
+			'collection-maintenance-box collection-notice-box'
+		);
 	}
 
 }

@@ -3,9 +3,8 @@
 		"authors": [
 			"AaaRazak",
 			"Abdul Fatawu 352",
-			"Amire80",
-			"Soumaya",
-			"Raizkgh"
+			"Raizkgh",
+			"Soumaya"
 		]
 	},
 	"coll-desc": "[[Special:Book|ye ye ye ye]]",
@@ -40,6 +39,7 @@
 	"coll-title": "Tʋʋlg:",
 	"coll-subtitle": "A sẽn na n yɩ to-to wã:",
 	"coll-contents": "Sõng sẽn be pʋgẽ",
+	"coll-drag_and_drop": "Sõng ne sɩlem tugs n lebs n pʋɩ wiki wã sɛb la sakã",
 	"coll-create_chapter": "Yãk sakã",
 	"coll-sort_alphabetically": "B pʋɩta ne alfabɛt",
 	"coll-rename": "B pʋd-a lame t'a yʋʋr",
@@ -139,7 +139,6 @@
 	"coll-clear_collection_tooltip": "Yãk wiki wã sɛb fãa y seb-kãngã pʋgẽ",
 	"coll-help": "Songré",
 	"coll-help_tooltip": "Sõng-y n naan sebrã",
-	"coll-helppage": "Help:Books",
 	"coll-load_collection": "Dẽn-kãnga",
 	"coll-load_collection_tooltip": "Yãk seb-kãngã n lebg seb-kãngã",
 	"coll-n_pages": "{{PLURAL:$1|nenga|nense}}",
@@ -163,9 +162,6 @@
 	"coll-attribution-page": "Sõsg la fotã sor, sẽn sõng-b ne lisens Sõsg $1 Sõsg la foto $2 Sõsg lisens $3",
 	"coll-article-attribution": "<b>$1</b> Sɩda: $2 Sõangdbã: $3",
 	"coll-image-attribution": "<b>$1</b> Sɩda: $2 Lisens: $3 Sõangdbã: $4 <i>Sɩngd-gʋlsdã:</i> $5",
-	"coll-warning-disable-pdf-title": "Sebr naandgã toeemda a to",
-	"coll-warning-disable-pdf-text": "D sẽn da tar Biiblã sẽn naanã yĩnga, Biiblã pa na n le sõng tɩ b tall sebr n tall PDF ye.",
-	"coll-warning-learn-more": "bãng bũmb wʋsg",
 	"coll-notice-download-pdf-title": "D sẽn tõe n download sɛb a yembr",
 	"coll-notice-download-pdf-text": "Y sã n pa tõe n tall PDF-rendering ning sẽn yaa Book Creator wã, y tõe n modgame n \"na n tall-a n tall PDF\" ne tool-rãmb ning b sẽn boond tɩ sidebar barã pʋgẽ.",
 	"coll-toc-title": "Sõsg ning sẽn be Biiblã pʋgẽ wã",

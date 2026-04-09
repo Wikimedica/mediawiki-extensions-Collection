@@ -21,7 +21,7 @@
 
 ( function ( mw, $ ) {
 
-	$( function () {
+	$( () => {
 
 		var script_url = mw.util.wikiScript( 'api' );
 
@@ -40,7 +40,7 @@
 		 * Refresh the collection's book creator box.
 		 *
 		 * @param {string} hint
-		 * @param {number} oldid
+		 * @param {number} [oldid]
 		 */
 		function refreshBookCreatorBox( hint, oldid ) {
 			var params = {
@@ -55,7 +55,7 @@
 			$.getJSON(
 				script_url,
 				params,
-				function ( result ) {
+				( result ) => {
 					$( '#coll-book_creator_box' ).html( result.getbookcreatorboxcontent.html );
 				}
 			);
@@ -69,7 +69,7 @@
 		 *   or "addcategory".
 		 * @param {number} namespace
 		 * @param {string} title
-		 * @param {number} oldId
+		 * @param {number} [oldId]
 		 */
 		function collectionCall( submodule, namespace, title, oldId ) {
 			var params = {
@@ -93,17 +93,13 @@
 			$.post(
 				script_url,
 				params,
-				function ( result ) {
-					var oldid = null;
-					if ( oldId ) {
-						oldid = oldId;
-					}
-					refreshBookCreatorBox( hint, oldid );
+				( result ) => {
+					refreshBookCreatorBox( hint, oldId );
 					if ( result.addarticle ) {
 						save_collection( result.addarticle.collection );
 					} else if ( result.removearticle ) {
 						save_collection( result.removearticle.collection );
-					} else {
+					} else if ( result.addcategory ) {
 						save_collection( result.addcategory.collection );
 					}
 				}, 'json' );
@@ -122,8 +118,7 @@
 
 		function createDiv() {
 			$addremove_link = $( '<a href="javascript:void(0)" />' );
-			$popup_div = $( '<div id="collectionpopup" />' );
-			$popup_div.append( $addremove_link );
+			$popup_div = $( '<div id="collectionpopup" />' ).append( $addremove_link );
 			$( 'body' ).append( $popup_div );
 			$popup_div.hide();
 		}
@@ -135,29 +130,20 @@
 		 * @param {string} title
 		 */
 		function addremove_article( action, title ) {
-			/* eslint no-shadow: 0 */
-			var params, submodule;
-
-			if ( action === 'add' ) {
-				submodule = 'addarticle';
-			} else {
-				submodule = 'removearticle';
-			}
-
-			params = {
+			var params = {
 				action: 'collection',
-				submodule: submodule,
+				submodule: action === 'add' ? 'addarticle' : 'removearticle',
 				namespace: 0,
 				title: title,
 				oldid: 0,
 				format: 'json'
 			};
-			$.post( script_url, params, function ( result ) {
+			$.post( script_url, params, ( result ) => {
 				hide();
 				refreshBookCreatorBox( null, null );
 				if ( result.addarticle ) {
 					save_collection( result.addarticle.collection );
-				} else {
+				} else if ( result.removearticle ) {
 					save_collection( result.removearticle.collection );
 				}
 			}, 'json' );
@@ -174,14 +160,17 @@
 			}
 			// Disable default browser tooltip
 			link.attr( 'title', '' );
-			show_soon_timeout = setTimeout( function () {
+			show_soon_timeout = setTimeout( () => {
 				var params = {
 					action: 'collection',
 					submodule: 'getpopupdata',
 					title: title,
 					format: 'json'
 				};
-				get_data_xhr = $.post( script_url, params, function ( result ) {
+				get_data_xhr = $.post( script_url, params, ( result ) => {
+					if ( !result ) {
+						return;
+					}
 					visible = true;
 					var img = $( '<img>' ).attr( {
 						src: result.getpopupdata.img,
@@ -191,7 +180,7 @@
 						.text( '\u00a0' + result.getpopupdata.text )
 						.prepend( img )
 						.unbind( 'click' )
-						.click( function () {
+						.click( () => {
 							addremove_article(
 								result.getpopupdata.action,
 								result.getpopupdata.title
@@ -253,7 +242,7 @@
 			}
 		}
 
-		$( document ).mousemove( function ( e ) {
+		$( document ).mousemove( ( e ) => {
 			mouse_pos.x = e.pageX;
 			mouse_pos.y = e.pageY;
 		} );
@@ -276,14 +265,14 @@
 			}
 			var $this = $( this );
 			// title doesn't contain ":" (simplification!)
-			if ( !$this.attr( 'title' ) || $this.attr( 'title' ).indexOf( ':' ) !== -1 ) {
+			if ( !$this.attr( 'title' ) || $this.attr( 'title' ).includes( ':' ) ) {
 				return;
 			}
 			if ( $this.parents( '.nopopups' ).length ) {
 				return;
 			}
 			$this.hover(
-				function () {
+				() => {
 					show( $this );
 				},
 				cancel

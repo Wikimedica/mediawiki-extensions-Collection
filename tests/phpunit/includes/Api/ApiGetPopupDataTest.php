@@ -1,5 +1,8 @@
 <?php
 
+use MediaWiki\Api\ApiUsageException;
+use MediaWiki\Tests\Api\ApiTestCase;
+
 /**
  * Tests for Collection api.php?action=collection&submodule=getpopupdata.
  *

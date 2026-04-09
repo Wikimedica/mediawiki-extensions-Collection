@@ -22,7 +22,7 @@
 
 namespace MediaWiki\Extension\Collection\Api;
 
-use ApiBase;
+use MediaWiki\Api\ApiBase;
 use MediaWiki\Extension\Collection\Specials\SpecialCollection;
 use Wikimedia\ParamValidator\ParamValidator;
 
@@ -34,7 +34,7 @@ class ApiAddCategory extends ApiBase {
 	 */
 	public function execute() {
 		$params = $this->extractRequestParams();
-		 /* $articlesAdded = */ SpecialCollection::addCategoryFromName( $params['title'] );
+		 /* $articlesAdded = */ SpecialCollection::addCategoryFromName( $params['title'], $this->getConfig() );
 
 		// TODO: There is an issue with ::addCategoryFromName that makes successfully
 		// adding articles within a category to the book to return false instead
@@ -48,6 +48,7 @@ class ApiAddCategory extends ApiBase {
 		$this->getCollectionItemListAfterAction();
 	}
 
+	/** @inheritDoc */
 	public function getAllowedParams() {
 		return [
 			// this really should be 'category' instead of 'title'

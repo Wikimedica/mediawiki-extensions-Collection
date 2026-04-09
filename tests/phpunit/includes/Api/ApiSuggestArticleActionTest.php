@@ -1,8 +1,9 @@
 <?php
 
+use MediaWiki\Api\ApiUsageException;
 use MediaWiki\Extension\Collection\Session as CollectionSession;
-
 use MediaWiki\Session\SessionManager;
+use MediaWiki\Tests\Api\ApiTestCase;
 
 /**
  * Tests for Collection api.php?action=collection&submodule=suggestarticleaction.
@@ -65,7 +66,7 @@ class ApiSuggestArticleActionTest extends ApiTestCase {
 		$session = SessionManager::getGlobalSession();
 
 		$this->assertArraySubmapSame(
-			[ [ 'name' => $page->getDBkey() ] ],
+			[ [ 'name' => $page->getTitle()->getPrefixedText() ] ],
 			$session['wsCollectionSuggestProp']
 		);
 
@@ -113,7 +114,7 @@ class ApiSuggestArticleActionTest extends ApiTestCase {
 		// Adding an article automatically unbans it
 		$this->assertCount( 0, $session['wsCollectionSuggestBan'] );
 		$this->assertArraySubmapSame(
-			[ [ 'name' => $page->getDBkey() ] ],
+			[ [ 'name' => $page->getTitle()->getPrefixedText() ] ],
 			$session['wsCollectionSuggestProp']
 		);
 	}

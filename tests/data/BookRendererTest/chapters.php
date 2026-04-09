@@ -7,7 +7,7 @@
  */
 
 return [
-	'collection' => $this->makeCollection( 'Book title', 'Book subtitle',
+	'collection' => self::makeCollection( 'Book title', 'Book subtitle',
 		[ [ 'Chapter 1', 'chapter' ], [ 'Foo', 'article' ],
 			[ 'Chapter 2', 'chapter' ], [ 'Bar', 'article' ] ] ),
 	'pages' => [
@@ -37,7 +37,8 @@ return [
 		'modulestyles' => [ 'foostyle' ],
 		'jsconfigvars' => [ 'x' => 1 ],
 	],
-	'expectedHtml' => [ /* will be filled in */ ],
+	// will be filled in
+	'expectedHtml' => [],
 	'expectedSections' => [
 		'Foo' => [
 			[

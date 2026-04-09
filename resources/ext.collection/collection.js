@@ -58,7 +58,7 @@
 
 		reqApiModule(
 			params,
-			function ( result ) {
+			( result ) => {
 				$( '#coll-book_creator_box' ).html( result.getbookcreatorboxcontent.html );
 			}
 		);
@@ -90,7 +90,7 @@
 
 		if ( confirm( gettext( '#clearCollectionConfirmText' ) ) ) {
 			reqApiModule( params,
-				function ( result ) {
+				( result ) => {
 					$( '#titleInput, #subtitleInput' ).val( '' );
 					refresh_list( result.clearcollection );
 					get_book_creator_box_content();
@@ -119,7 +119,7 @@
 				format: 'json'
 			};
 
-			reqApiModule( params, function ( result ) {
+			reqApiModule( params, ( result ) => {
 				refresh_list( result.addchapter );
 			} );
 			update_buttons();
@@ -149,7 +149,7 @@
 				format: 'json'
 			};
 
-			reqApiModule( params, function ( result ) {
+			reqApiModule( params, ( result ) => {
 				refresh_list( result.renamechapter );
 			} );
 		}
@@ -173,7 +173,7 @@
 
 		reqApiModule(
 			params,
-			function ( result ) {
+			( result ) => {
 				refresh_list( result.removeitem );
 				get_book_creator_box_content();
 			}
@@ -189,7 +189,7 @@
 	 */
 	function set_titles() {
 		var settings = {}, params;
-		$( '[id^="coll-input-setting-"]' ).each( function ( i, e ) {
+		$( '[id^="coll-input-setting-"]' ).each( ( i, e ) => {
 			if ( $( e ).is( ':checkbox' ) ) {
 				settings[ e.name ] = $( e ).is( ':checked' );
 			} else {
@@ -208,7 +208,7 @@
 
 		reqApiModule(
 			params,
-			function ( result ) {
+			( result ) => {
 				wfCollectionSave( result.settitles.collection );
 			}
 		);
@@ -218,9 +218,9 @@
 	}
 
 	/**
-	 * Sort items in the user's collection.
+	 * Sort items in the user's collection, and delete removed ones.
 	 *
-	 * @param {string} items_string List of items as text
+	 * @param {string} items_string List of items as text, e.g. "1|0|2"
 	 * @return {boolean}
 	 */
 	function set_sorting( items_string ) {
@@ -231,7 +231,7 @@
 			format: 'json'
 		};
 
-		reqApiModule( params, function ( result ) {
+		reqApiModule( params, ( result ) => {
 			refresh_list( result.setsorting );
 		} );
 
@@ -268,14 +268,54 @@
 		$( '#saveButton' ).prop( 'disabled', false );
 	}
 
-	function make_sortable() {
-		$( '#collectionList' ).sortable( {
-			axis: 'y',
-			update: function () {
-				set_sorting( $( '#collectionList' ).sortable( 'serialize' ) );
-			}
+	function serialize() {
+		set_sorting(
+			Array.from(
+				document.querySelectorAll( '#collectionList li' )
+			).map( ( node ) => node.id.split( '-' )[ 1 ] ).join( '|' )
+		);
+	}
+
+	function upClick( ev ) {
+		const cur = ev.target.parentNode;
+		const last = cur.previousElementSibling;
+		if ( last ) {
+			cur.parentNode.insertBefore( cur, last );
+			serialize();
+		}
+	}
+
+	function downClick( ev ) {
+		const cur = ev.target.parentNode;
+		const next = cur.nextElementSibling;
+		if ( next ) {
+			cur.parentNode.insertBefore( cur, next.nextElementSibling );
+			serialize();
+		}
+	}
+
+	/**
+	 * Puts up and down arrows in each item to allow you to reorder items.
+	 *
+	 * @param {HTMLElement} list
+	 */
+	function sortable( list ) {
+		list.querySelectorAll( 'li' ).forEach( ( node ) => {
+			const up = document.createElement( 'button' );
+			up.setAttribute( 'class', 'collection-up' );
+			up.textContent = '↑';
+			const down = document.createElement( 'button' );
+			down.setAttribute( 'class', 'collection-down' );
+			down.textContent = '↓';
+			up.addEventListener( 'click', upClick );
+			down.addEventListener( 'click', downClick );
+			node.prepend( down );
+			node.prepend( up );
 		} );
-		$( '#collectionList .sortableitem' ).css( 'cursor', 'move' );
+	}
+
+	function make_sortable() {
+		sortable( $( '#collectionList' )[ 0 ] );
 	}
 
 	/**
@@ -303,7 +343,7 @@
 			format: 'json'
 		};
 
-		reqApiModule( params, function ( result ) {
+		reqApiModule( params, ( result ) => {
 			refresh_list( result.sortitems );
 		} );
 
@@ -313,7 +353,7 @@
 	/**
 	 * Prepare the special page commands and attach to the UI elements.
 	 */
-	$( function () {
+	$( () => {
 		if ( $( '#collectionList' ).length ) {
 			$( '.makeVisible' ).css( 'display', 'inline' );
 			window.coll_create_chapter = create_chapter;
@@ -353,6 +393,16 @@
 			$( '#titleInput, #subtitleInput, [id^="coll-input-setting-"]' )
 				.change( set_titles );
 		}
+
+		$( '.collection-chapter-create' ).on( 'click', () => {
+			create_chapter();
+		} );
+		$( '.collection-sort' ).on( 'click', () => {
+			sort_items();
+		} );
+		$( '.collection-clear' ).on( 'click', () => {
+			clear_collection();
+		} );
 	} );
 
 }( mediaWiki, jQuery ) );

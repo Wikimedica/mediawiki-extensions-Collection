@@ -2,7 +2,7 @@
 
 namespace MediaWiki\Extension\Collection\Rendering;
 
-use FormatJson;
+use MediaWiki\Json\FormatJson;
 
 /**
  * A wrapper for data returned by the API
@@ -19,7 +19,6 @@ class CollectionAPIResult {
 			$this->response = FormatJson::decode( $data, true );
 			if ( $this->response === null ) {
 				wfDebugLog( 'collection', "Server returned bogus data: $data" );
-				$this->response = null;
 			}
 			if ( $this->isError() ) {
 				wfDebugLog( 'collection', "Server returned error: {$this->getError()}" );
@@ -34,12 +33,12 @@ class CollectionAPIResult {
 	 * @return mixed
 	 */
 	public function get( $key, ...$keys ) {
-		$val = $this->response;
-		foreach ( func_get_args() as $key ) {
-			if ( !isset( $val[$key] ) ) {
+		$val = $this->response[$key] ?? '';
+		foreach ( $keys as $subkey ) {
+			if ( !is_array( $val ) ) {
 				return '';
 			}
-			$val = $val[$key];
+			$val = $val[$subkey] ?? '';
 		}
 		return $val;
 	}

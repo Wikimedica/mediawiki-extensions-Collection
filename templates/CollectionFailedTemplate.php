@@ -8,8 +8,8 @@
 namespace MediaWiki\Extension\Collection\Templates;
 
 use MediaWiki\Extension\Collection\Session;
-use QuickTemplate;
-use Title;
+use MediaWiki\Skin\QuickTemplate;
+use MediaWiki\Title\Title;
 
 /**
  * HTML template for Special:Book/rendering/ (failed)

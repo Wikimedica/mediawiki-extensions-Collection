@@ -22,8 +22,10 @@
 
 namespace MediaWiki\Extension\Collection;
 
+use MediaWiki\Context\IContextSource;
 use MediaWiki\Extension\Collection\Specials\SpecialCollection;
 use MediaWiki\Extension\Collection\Templates\CollectionSuggestTemplate;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Session\SessionManager;
 
 /**
@@ -37,6 +39,7 @@ class Suggest {
 	/**
 	 * Main entrypoint
 	 *
+	 * @param IContextSource $context
 	 * @param string $mode
 	 *        'add' => add one title to the book.
 	 *        'addAll' => Add a list of titles to the book.
@@ -47,17 +50,16 @@ class Suggest {
 	 * @param string|string[] $param Name of the article to be added, banned
 	 *        or removed, or a list of article names to be added.
 	 */
-	public static function run( $mode = '', $param = '' ) {
-		global $wgOut;
-
+	public static function run( IContextSource $context, $mode = '', $param = '' ) {
 		if ( !Session::hasSession() ) {
 			Session::startSession();
 		}
 
 		$template = self::getCollectionSuggestTemplate( $mode, $param );
-		$wgOut->setPageTitle( wfMessage( 'coll-suggest_title' ) );
-		$wgOut->addModules( 'ext.collection.suggest' );
-		$wgOut->addTemplate( $template );
+		$out = $context->getOutput();
+		$out->setPageTitleMsg( $context->msg( 'coll-suggest_title' ) );
+		$out->addModules( 'ext.collection.suggest' );
+		$out->addTemplate( $template );
 	}
 
 	/**
@@ -182,15 +184,18 @@ class Suggest {
 				SpecialCollection::removeArticleFromName( NS_MAIN, $param );
 				$session['wsCollectionSuggestBan'][] = $param;
 				break;
-			case 'removeonly': // remove w/out banning (for undo)
+			case 'removeonly':
+				// remove w/out banning (for undo)
 				SpecialCollection::removeArticleFromName( NS_MAIN, $param );
 				break;
-			case 'unban': // for undo
+			case 'unban':
+				// for undo
 				self::unban( $param );
 				break;
 		}
 
-		$template = new CollectionSuggestTemplate();
+		$config = MediaWikiServices::getInstance()->getMainConfig();
+		$template = new CollectionSuggestTemplate( $config );
 		$proposals = new Proposals(
 			$session['wsCollection'],
 			$session['wsCollectionSuggestBan'],

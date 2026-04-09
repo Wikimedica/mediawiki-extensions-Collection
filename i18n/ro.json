@@ -4,12 +4,14 @@
 			"Andrei Stroe",
 			"Cin",
 			"Danutz",
+			"Dimitrie569",
 			"Firilacroco",
 			"ImGelu",
 			"KlaudiuMihaila",
 			"Macofe",
 			"Minisarm",
 			"NGC 54",
+			"Paloi Sciurala",
 			"Stelistcristi",
 			"Strainu"
 		]
@@ -163,7 +165,6 @@
 	"coll-attribution-anons": "Anonim: $1",
 	"coll-article-attribution": "<b>$1</b> <i>Sursă:</i> $2 <i>Contribuitori:</i> $3",
 	"coll-image-attribution": "<b>$1</b> <i>Sursă:</i> $2 <i>Licență:</i> $3 <i>Contribuitori:</i> $4 <i>Artist original:</i> $5",
-	"coll-warning-learn-more": "Aflați mai mult",
 	"coll-contributors-title": "Contribuitori",
 	"coll-images-title": "Imagini",
 	"coll-images-source": "Sursă",

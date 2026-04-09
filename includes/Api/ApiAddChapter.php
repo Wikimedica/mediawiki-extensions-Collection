@@ -22,7 +22,7 @@
 
 namespace MediaWiki\Extension\Collection\Api;
 
-use ApiBase;
+use MediaWiki\Api\ApiBase;
 use MediaWiki\Extension\Collection\Specials\SpecialCollection;
 use Wikimedia\ParamValidator\ParamValidator;
 
@@ -39,6 +39,7 @@ class ApiAddChapter extends ApiBase {
 		$this->getCollectionItemListAfterAction();
 	}
 
+	/** @inheritDoc */
 	public function getAllowedParams() {
 		return [
 			'chaptername' => [

@@ -9,12 +9,12 @@
 	"coll-show": "Jingokke",
 	"coll-move_up": "Gawak ke pucuk",
 	"coll-move_down": "Gawak ke bawa",
-	"coll-print_export": "Citak/culke",
+	"coll-print_export": "Cita'/culke",
 	"coll-create_a_book": "Ngawek buku",
-	"coll-download_as": "Pintak $1-nyo",
+	"coll-download_as": "Julu' $1",
 	"coll-helppage": "Help:Buku",
 	"coll-remove_this_page": "Pelacitke karangan ni dari bukunyo Dulur",
 	"coll-show_collection": "Jingok buku",
 	"coll-make_suggestions": "Saranke karangan",
-	"coll-image-attribution": "<b>$1</b> <i>Sumber:</i> $2 <i>Lisensi:</i> $3 <i>Yang nyumbang:</i> $4 <i>Yang ngawek aslinyo:</i> $5"
+	"coll-image-attribution": "<b>$1</b> <i>Sumber:</i> $2 <i>Surat ijin:</i> $3 <i>Yang nyumbang:</i> $4 <i>Yang ngawé':</i> $5"
 }

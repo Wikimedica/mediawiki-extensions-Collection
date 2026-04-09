@@ -7,17 +7,17 @@
 
 namespace MediaWiki\Extension\Collection\Templates;
 
-use ContextSource;
-use DerivativeContext;
-use FauxRequest;
-use HTMLForm;
-use IContextSource;
+use MediaWiki\Context\ContextSource;
+use MediaWiki\Context\DerivativeContext;
+use MediaWiki\Context\IContextSource;
 use MediaWiki\Extension\Collection\MessageBoxHelper;
-use QuickTemplate;
-use SkinTemplate;
-use SpecialPage;
-use TemplateParser;
-use Title;
+use MediaWiki\Html\TemplateParser;
+use MediaWiki\HTMLForm\HTMLForm;
+use MediaWiki\Request\FauxRequest;
+use MediaWiki\Skin\QuickTemplate;
+use MediaWiki\Skin\SkinComponentUtils;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Title\Title;
 
 /**
  * HTML template for Special:Book
@@ -56,6 +56,10 @@ class CollectionPageTemplate extends QuickTemplate {
 		global $wgCollectionDisableDownloadSection;
 		$defaultWriter = false;
 
+		if ( $wgCollectionDisableDownloadSection ) {
+			return '';
+		}
+
 		if ( count( $writers ) == 1 ) {
 			$writer = current( $writers );
 			$defaultWriter = [ 'writer' => key( $writers ) ];
@@ -81,9 +85,9 @@ class CollectionPageTemplate extends QuickTemplate {
 
 		$downloadForm = $templateParser->processTemplate( 'download-box', [
 			'headline' => wfMessage( 'coll-download_title' ),
-			'sectionDisabled' => $wgCollectionDisableDownloadSection === true,
+			'sectionDisabled' => false,
 			'description' => $description,
-			'formAction' => SkinTemplate::makeSpecialUrl( 'Book' ),
+			'formAction' => SkinComponentUtils::makeSpecialUrl( 'Book' ),
 			'formats' => $templateDataFormats,
 			'writer' => $defaultWriter,
 			'formatSelectLabel' => wfMessage( 'coll-format_label' ),
@@ -95,6 +99,7 @@ class CollectionPageTemplate extends QuickTemplate {
 	}
 
 	public function execute() {
+		global $wgCollectionDisableDownloadSection;
 		$collection = $this->getCollection();
 		$data = [
 			'collectionTitle' => $collection['title'],
@@ -117,6 +122,20 @@ class CollectionPageTemplate extends QuickTemplate {
 			],
 		];
 		foreach ( $this->data['settings'] as $fieldname => $descriptor ) {
+			if ( $wgCollectionDisableDownloadSection ) {
+				// HACK: hide settings, they are related to local rendering.
+				//   Ideally, the list of settings would be provided by the rendering service but
+				//    that would take a lot of refactoring, so for now we just set everything to
+				//   its default value; the values will be passed around in all kinds of places
+				//   (e.g. the {{saved book}} template parameters when saved to a wiki page) but
+				//   since there is no local renderer, they won't be used.
+				$fields[$fieldname] = [
+					'name' => $fieldname,
+					'type' => 'hidden',
+					'value' => $descriptor['default'] ?? '',
+				];
+				continue;
+			}
 			if ( isset( $descriptor['options'] ) && is_array( $descriptor['options'] ) ) {
 				$options = [];
 				foreach ( $descriptor['options'] as $msg => $value ) {
@@ -162,7 +181,7 @@ class CollectionPageTemplate extends QuickTemplate {
 
 			<div id="collectionListContainer">
 				<?php
-				$listTemplate = new CollectionListTemplate();
+				$listTemplate = new CollectionListTemplate( $this->config );
 				$listTemplate->set( 'collection', $collection );
 				$listTemplate->execute();
 				?>
@@ -208,16 +227,19 @@ class CollectionPageTemplate extends QuickTemplate {
 										</div>
 									<?php   }					?>
 									<div class="collection-order-button">
-										<form action="<?php echo htmlspecialchars( SkinTemplate::makeSpecialUrl( 'Book' ) ) ?>" method="post">
+										<form action="<?php echo htmlspecialchars( SkinComponentUtils::makeSpecialUrl( 'Book' ) ) ?>" method="post">
 											<input type="hidden" name="bookcmd" value="post_zip" />
 											<input type="hidden" name="partner" value="<?php echo htmlspecialchars( $partnerKey ) ?>" />
-											<input type="submit" value="<?php echo wfMessage( 'coll-order_from_pp', $partnerData['name'] )->escaped() ?>" class="order" <?php if ( count( $collection['items'] ) == 0 ) { ?> disabled="disabled"<?php } ?> />
+											<input type="submit" value="<?php echo wfMessage( 'coll-order_from_pp', $partnerData['name'] )->escaped() ?>" class="order" <?php
+											if ( count( $collection['items'] ) == 0 ) {
+												?> disabled="disabled"<?php
+											} ?> />
 										</form>
 									</div>
 								</div>
 							</li>
 							<?php
-						} /* foreach */
+						}
 						?>
 					</ul></div>
 				<?php
@@ -238,7 +260,7 @@ class CollectionPageTemplate extends QuickTemplate {
 					<?php
 					echo $this->parseAsInterface( 'coll-save_collection_text', $context );
 					?>
-					<form id="saveForm" action="<?php echo htmlspecialchars( SkinTemplate::makeSpecialUrl( 'Book' ) ) ?>" method="post">
+					<form id="saveForm" action="<?php echo htmlspecialchars( SkinComponentUtils::makeSpecialUrl( 'Book' ) ) ?>" method="post">
 						<table style="width:100%; background-color: transparent;"><tbody>
 							<?php if ( $canSaveUserPage ) { ?>
 								<tr><td>
@@ -247,12 +269,12 @@ class CollectionPageTemplate extends QuickTemplate {
 										<?php } else { ?>
 											<input type="hidden" name="colltype" value="personal" />
 										<?php } ?>
-										<label for="personalCollTitle"><a href="<?php echo htmlspecialchars( SkinTemplate::makeSpecialUrl( 'Prefixindex', 'prefix=' . wfUrlencode( $this->data['user-book-prefix'] ) ) ) ?>"><?php echo htmlspecialchars( $this->data['user-book-prefix'] ) ?></a></label>
+										<label for="personalCollTitle"><a href="<?php echo htmlspecialchars( SkinComponentUtils::makeSpecialUrl( 'Prefixindex', 'prefix=' . wfUrlencode( $this->data['user-book-prefix'] ) ) ) ?>"><?php echo htmlspecialchars( $this->data['user-book-prefix'] ) ?></a></label>
 									</td>
 									<td id="collection-save-input">
 										<input id="personalCollTitle" type="text" name="pcollname" />
 									</td></tr>
-							<?php } // if ($canSaveUserPage) ?>
+							<?php } ?>
 							<?php if ( $canSaveCommunityPage ) { ?>
 								<tr><td>
 										<?php if ( $canSaveUserPage ) { ?>
@@ -260,14 +282,17 @@ class CollectionPageTemplate extends QuickTemplate {
 										<?php } else { ?>
 											<input type="hidden" name="colltype" value="community" />
 										<?php } ?>
-										<label for="communityCollTitle"><a href="<?php echo htmlspecialchars( SkinTemplate::makeSpecialUrl( 'Prefixindex', 'prefix=' . wfUrlencode( $this->data['community-book-prefix'] ) ) ) ?>"><?php echo htmlspecialchars( $this->data['community-book-prefix'] ) ?></a></label>
+										<label for="communityCollTitle"><a href="<?php echo htmlspecialchars( SkinComponentUtils::makeSpecialUrl( 'Prefixindex', 'prefix=' . wfUrlencode( $this->data['community-book-prefix'] ) ) ) ?>"><?php echo htmlspecialchars( $this->data['community-book-prefix'] ) ?></a></label>
 									</td>
 									<td id="collection-save-button">
 										<input id="communityCollTitle" type="text" name="ccollname" disabled="disabled" />
 									</td></tr>
-							<?php } // if ($canSaveCommunityPage) ?>
+							<?php } ?>
 							<tr><td>&#160;</td><td id="collection-save-button">
-									<input id="saveButton" type="submit" value="<?php $this->msg( 'coll-save_collection' ) ?>"<?php if ( count( $collection['items'] ) == 0 ) { ?> disabled="disabled"<?php } ?> />
+									<input id="saveButton" type="submit" value="<?php $this->msg( 'coll-save_collection' ) ?>"<?php
+									if ( count( $collection['items'] ) == 0 ) {
+										?> disabled="disabled"<?php
+									} ?> />
 							</tr></tbody></table>
 						<input name="token" type="hidden" value="<?php echo htmlspecialchars( $user->getEditToken() ) ?>" />
 						<input name="bookcmd" type="hidden" value="save_collection" />

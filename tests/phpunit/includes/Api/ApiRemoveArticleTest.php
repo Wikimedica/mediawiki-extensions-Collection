@@ -1,5 +1,10 @@
 <?php
 
+use MediaWiki\Api\ApiUsageException;
+use MediaWiki\MainConfigNames;
+use MediaWiki\Tests\Api\ApiTestCase;
+use MediaWiki\Title\Title;
+
 /**
  * Tests for Collection api.php?action=collection&submodule=removearticle
  *
@@ -14,9 +19,9 @@ class ApiRemoveArticleTest extends ApiTestCase {
 	public function testApiRemoveArticle_Good() {
 		// Add a namespace to use for collecting articles
 		// Also, set the project namespace to use when testing
-		$this->setMwGlobals( [
-			'wgCommunityCollectionNamespace' => NS_PROJECT,
-			'wgMetaNamespace' => 'Collection',
+		$this->overrideConfigValues( [
+			'CommunityCollectionNamespace' => NS_PROJECT,
+			MainConfigNames::MetaNamespace => 'Collection',
 		] );
 
 		// First add an article in the collection before removing

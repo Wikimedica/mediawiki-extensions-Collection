@@ -2,9 +2,9 @@
 
 namespace MediaWiki\Extension\Collection\Api;
 
-use ApiBase;
-use ApiMain;
-use ApiModuleManager;
+use MediaWiki\Api\ApiBase;
+use MediaWiki\Api\ApiMain;
+use MediaWiki\Api\ApiModuleManager;
 use MediaWiki\MediaWikiServices;
 use Wikimedia\ParamValidator\ParamValidator;
 
@@ -14,7 +14,7 @@ use Wikimedia\ParamValidator\ParamValidator;
  * basic checks and dispatches to execute() call.
  */
 class ApiCollection extends ApiBase {
-	/** @var array Module name => module class */
+	/** Module name => module class */
 	private const SUBMODULES = [
 		'addarticle' => ApiAddArticle::class,
 		'addcategory' => ApiAddCategory::class,
@@ -29,7 +29,12 @@ class ApiCollection extends ApiBase {
 				'WikiPageFactory',
 			]
 		],
-		'postcollection' => ApiPostCollection::class,
+		'postcollection' => [
+			'class' => ApiPostCollection::class,
+			'services' => [
+				'UrlUtils',
+			],
+		],
 		'removearticle' => ApiRemoveArticle::class,
 		'removeitem' => ApiRemoveItem::class,
 		'renamechapter' => ApiRenameChapter::class,
@@ -40,14 +45,12 @@ class ApiCollection extends ApiBase {
 		'suggestundoarticleaction' => ApiSuggestUndoArticleAction::class,
 	];
 
-	/** @var ApiModuleManager */
-	private $moduleManager;
+	private ApiModuleManager $moduleManager;
 
-	/**
-	 * @param ApiMain $main
-	 * @param string $action
-	 */
-	public function __construct( ApiMain $main, $action ) {
+	public function __construct(
+		ApiMain $main,
+		string $action
+	) {
 		parent::__construct( $main, $action );
 
 		$this->moduleManager = new ApiModuleManager(

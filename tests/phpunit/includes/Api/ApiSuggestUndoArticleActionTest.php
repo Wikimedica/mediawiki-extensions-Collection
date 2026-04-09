@@ -1,8 +1,10 @@
 <?php
 
+use MediaWiki\Api\ApiUsageException;
 use MediaWiki\Extension\Collection\Session as CollectionSession;
 use MediaWiki\Extension\Collection\Suggest;
 use MediaWiki\Session\SessionManager;
+use MediaWiki\Tests\Api\ApiTestCase;
 
 /**
  * Tests for Collection api.php?action=collection&submodule=suggestundoarticleaction.
@@ -27,7 +29,7 @@ class ApiSuggestUndoArticleActionTest extends ApiTestCase {
 
 		$session = SessionManager::getGlobalSession();
 		$this->assertArraySubmapSame(
-			[ [ 'name' => $page->getDBkey() ] ],
+			[ [ 'name' => $page->getTitle()->getPrefixedText() ] ],
 			$session['wsCollectionSuggestProp']
 		);
 
@@ -60,7 +62,7 @@ class ApiSuggestUndoArticleActionTest extends ApiTestCase {
 		$session = SessionManager::getGlobalSession();
 
 		$this->assertArraySubmapSame(
-			[ [ 'name' => $page->getDBkey() ] ],
+			[ [ 'name' => $page->getTitle()->getPrefixedText() ] ],
 			$session['wsCollectionSuggestProp']
 		);
 
@@ -79,13 +81,13 @@ class ApiSuggestUndoArticleActionTest extends ApiTestCase {
 		] );
 
 		$this->assertArraySubmapSame(
-			[ [ 'name' => $page->getDBkey() ] ],
+			[ [ 'name' => $page->getTitle()->getPrefixedText() ] ],
 			$session['wsCollectionSuggestProp']
 		);
 
 		// Undoing a remove should re-add it
 		$this->assertArraySubmapSame(
-			[ [ 'title' => $page->getDBkey() ] ],
+			[ [ 'title' => $page->getTitle()->getPrefixedText() ] ],
 			$session['wsCollection']['items']
 		);
 

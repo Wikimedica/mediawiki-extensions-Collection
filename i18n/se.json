@@ -1,14 +1,17 @@
 {
 	"@metadata": {
 		"authors": [
+			"Caden99",
+			"Jon Harald Søby",
 			"Kimberli Mäkäräinen (WMNO)",
-			"Yupik",
-			"Caden99"
+			"Yupik"
 		]
 	},
 	"coll-collection": "Girji",
 	"coll-collections": "Girjjit",
 	"coll-your_book": "Du girji",
+	"coll-download_title": "Viečča",
+	"coll-download": "Viečča",
 	"coll-remove": "Sihko",
 	"coll-show": "Čájet",
 	"coll-save_collection": "Vurke girjji",
@@ -19,13 +22,14 @@
 	"coll-suggest_your_book": "Du girji",
 	"coll-suggest_show": "čájet",
 	"coll-format-epub": "digigirji (EPUB)",
-	"coll-print_export": "Čálit/olggosfievrrit",
-	"coll-download_as": "Viečča $1",
+	"coll-print_export": "Prente/olggosfievrrit",
+	"coll-create_a_book": "Ráhkat girjji",
+	"coll-download_as": "Viečča $1-fiilan",
 	"coll-bookscategory": "Girjjit",
 	"coll-help": "Rávvagat",
 	"coll-helppage": "Help:Girjjit",
 	"coll-show_collection": "Čájet girjji",
 	"coll-attribution-anons": "Anonyma: $1",
-	"coll-warning-learn-more": "Lassedieđut",
+	"coll-images-source": "Gáldu",
 	"coll-images-license": "Liseansa"
 }

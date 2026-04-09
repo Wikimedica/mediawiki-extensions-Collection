@@ -22,12 +22,12 @@
 
 namespace MediaWiki\Extension\Collection\Api;
 
-use ApiBase;
+use MediaWiki\Api\ApiBase;
 use MediaWiki\Extension\Collection\Session;
 use MediaWiki\Extension\Collection\Suggest;
-use SkinTemplate;
+use MediaWiki\Html\Html;
+use MediaWiki\Skin\SkinComponentUtils;
 use Wikimedia\ParamValidator\ParamValidator;
-use Xml;
 
 class ApiSuggestArticleAction extends ApiBase {
 	use CollectionTrait;
@@ -42,17 +42,17 @@ class ApiSuggestArticleAction extends ApiBase {
 
 		$result = Suggest::refresh( $action, $title );
 
-		$undoLink = Xml::element( 'a',
+		$undoLink = Html::element( 'a',
 			[
-				'href' => SkinTemplate::makeSpecialUrl(
+				'href' => SkinComponentUtils::makeSpecialUrl(
 					'Book',
 					[ 'bookcmd' => 'suggest', 'undo' => $action, 'arttitle' => $title ]
 				),
 				'onclick' => "collectionSuggestCall('UndoArticle'," .
-					Xml::encodeJsVar( [ $action, $title ] ) . "); return false;",
-				'title' => $this->msg( 'coll-suggest_undo_tooltip' ),
+					Html::encodeJsVar( [ $action, $title ] ) . "); return false;",
+				'title' => $this->msg( 'coll-suggest_undo_tooltip' )->text(),
 			],
-			$this->msg( 'coll-suggest_undo' )
+			$this->msg( 'coll-suggest_undo' )->text()
 		);
 
 		// Message keys used:

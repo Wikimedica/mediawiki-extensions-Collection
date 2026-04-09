@@ -11,15 +11,23 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.40.0"
+		"MediaWiki": ">= 1.45"
 	},
 	"AvailableRights": [
 		"collectionsaveasuserpage",
 		"collectionsaveascommunitypage"
 	],
 	"SpecialPages": {
-		"Book": "MediaWiki\\Extension\\Collection\\Specials\\SpecialCollection",
-		"RenderBook": "MediaWiki\\Extension\\Collection\\Specials\\SpecialRenderBook"
+		"Book": {
+			"class": "MediaWiki\\Extension\\Collection\\Specials\\SpecialCollection",
+			"services": [
+				"HttpRequestFactory",
+				"RevisionLookup",
+				"StatsFactory",
+				"UrlUtils",
+				"WikiPageFactory"
+			]
+		}
 	},
 	"MessagesDirs": {
 		"Collection": [
@@ -44,7 +52,6 @@
 			"scripts": "ext.collection/collection.js",
 			"dependencies": [
 				"ext.collection.bookcreator",
-				"jquery.ui",
 				"mediawiki.language"
 			]
 		},
@@ -80,15 +87,11 @@
 		"ext.collection.bookcreator.messageBox": {
 			"dependencies": [
 				"mediawiki.hlist",
-				"ext.collection.bookcreator.messageBox.styles",
 				"ext.collection.bookcreator.messageBox.icons"
 			]
 		},
-		"ext.collection.bookcreator.messageBox.styles": {
-			"styles": "ext.collection.bookcreator.messageBox/messageBox.less"
-		},
 		"ext.collection.bookcreator.messageBox.icons": {
-			"class": "ResourceLoaderImageModule",
+			"class": "MediaWiki\\ResourceLoader\\ImageModule",
 			"selector": ".collection-icon-{name}:before",
 			"images": {
 				"warning": "ext.collection.bookcreator.messageBox/images/warning-icon.svg",
@@ -101,8 +104,17 @@
 		"remoteExtPath": "Collection/resources"
 	},
 	"Hooks": {
-		"SiteNoticeAfter": "MediaWiki\\Extension\\Collection\\Hooks::siteNoticeAfter",
-		"OutputPageCheckLastModified": "MediaWiki\\Extension\\Collection\\Hooks::checkLastModified"
+		"SidebarBeforeOutput": "main",
+		"SiteNoticeAfter": "main",
+		"OutputPageCheckLastModified": "main"
+	},
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWiki\\Extension\\Collection\\Hooks",
+			"services": [
+				"MainConfig"
+			]
+		}
 	},
 	"config": {
 		"CollectionMWServeURL": {
@@ -247,7 +259,7 @@
 			]
 		},
 		"CollectionDisableDownloadSection": {
-			"description": "Disable the download section see https://phabricator.wikimedia.org/T175996",
+			"description": "Disable book downloads. Used when there is no renderer available (ie. partners via $wgCollectionPODPartners are the only way to generate a book).",
 			"value": true
 		},
 		"CollectionDisableSidebarLink": {

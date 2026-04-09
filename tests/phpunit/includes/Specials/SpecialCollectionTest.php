@@ -11,7 +11,7 @@ use MediaWikiCoversValidator;
 class SpecialCollectionTest extends \PHPUnit\Framework\TestCase {
 	use MediaWikiCoversValidator;
 
-	public function provideMoveItemInCollection() {
+	public static function provideMoveItemInCollection() {
 		return [
 			// Cannot swap anything in a null object
 			[
@@ -51,8 +51,8 @@ class SpecialCollectionTest extends \PHPUnit\Framework\TestCase {
 	 */
 	public function testMoveItemInCollection( array $collection, $index, $delta, $expectedResult ) {
 		$this->assertSame(
-			SpecialCollection::moveItemInCollection( $collection, $index, $delta ),
-			$expectedResult
+			$expectedResult,
+			SpecialCollection::moveItemInCollection( $collection, $index, $delta )
 		);
 	}
 }

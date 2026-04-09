@@ -1,6 +1,8 @@
 <?php
 
+use MediaWiki\Api\ApiUsageException;
 use MediaWiki\Extension\Collection\Session as CollectionSession;
+use MediaWiki\Tests\Api\ApiTestCase;
 
 /**
  * Tests for Collection api.php?action=collection&submodule=settitles
@@ -26,7 +28,7 @@ class ApiSetTitlesTest extends ApiTestCase {
 		CollectionSession::clearCollection();
 	}
 
-	public function provideTestApiSetTitles_Good() {
+	public static function provideTestApiSetTitles_Good() {
 		return [
 			'Set title' => [
 				[

@@ -1,7 +1,6 @@
 {
 	"@metadata": {
 		"authors": [
-			"Amire80",
 			"Chadyka",
 			"Macofe",
 			"Mechanizatar",
@@ -9,11 +8,11 @@
 			"Plaga med",
 			"Tomato Cream",
 			"Vlad5250",
+			"ZlyiLev",
 			"Дзяніс Тутэйшы",
 			"Тест",
 			"Хомелка",
-			"Чаховіч Уладзіслаў",
-			"ZlyiLev"
+			"Чаховіч Уладзіслаў"
 		]
 	},
 	"coll-desc": "[[Special:Book|Стварэнне кніг]]",
@@ -48,7 +47,7 @@
 	"coll-title": "Назва:",
 	"coll-subtitle": "Падзагаловак:",
 	"coll-contents": "Змест",
-	"coll-drag_and_drop": "Карыстайся мышкай, каб змяніць паслядоўнасць вікі-старонак і раздзелаў",
+	"coll-drag_and_drop": "Карыстайся кнопкамі са стрэлкамі, каб змяніць паслядоўнасць вікі-старонак і раздзелаў",
 	"coll-create_chapter": "Стварыць раздзел",
 	"coll-sort_alphabetically": "Сартаваць па алфавіце",
 	"coll-rename": "Перанесці пад новую назву",
@@ -176,11 +175,8 @@
 	"coll-attribution-page": "<h1>Крыніцы тэксту і выяваў, аўтары і ліцэнзіі</h1>\n<h2>Тэкст</h2>\n$1<h2>Выявы</h2>\n$2\n<h2>Ліцэнзія зместу</h2>\n$3$3",
 	"coll-article-attribution": "<b>$1</b> <i>Крыніца:</i> $2 <i>Аўтары:</i> $3",
 	"coll-image-attribution": "<b>$1</b> <i>Крыніца:</i> $2 <i>Ліцэнзія:</i> $3 <i>Аўтары:</i> $4 <i>Мастак:</i> $5",
-	"coll-warning-disable-pdf-title": "Майстар стварэння кнігі перажывае змены",
-	"coll-warning-disable-pdf-text": "З-за сур’ёзных праблемаў з нашай існуючай сістэмай, Майстар стварэння кнігі больш не будзе падтрымліваць захаванне кнігі ў фармаце PDF.",
-	"coll-warning-learn-more": "Даведацца болей",
 	"coll-notice-download-pdf-title": "Спампаваць асобныя старонкі",
-	"coll-notice-download-pdf-text": "Пакуль маляванне  PDF інструментам Book Creator адключана, вы можаце паспрабаваць '''''Спампаваць як PDF''''' з інструментаў бакавой панэлі для асобных артыкулаў.",
+	"coll-notice-download-pdf-text": "Book Creator не падтрымлівае маляванне PDF ([[mw:Reading/Web/PDF_Functionality|даведацца больш]]), але вы можаце паспрабаваць '''''Спампаваць як PDF''''' з інструментаў у бакавой панэлі для асобных артыкулаў.",
 	"coll-toc-title": "Змест",
 	"coll-contributors-title": "Аўтары",
 	"coll-images-title": "Выявы",
