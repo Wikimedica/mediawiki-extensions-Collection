@@ -307,7 +307,8 @@ class SpecialCollection extends SpecialPage {
 				if ( !$title ) {
 					return;
 				}
-				$collection = $this->loadCollection( $title );
+				// Wikimedica: LocalSettings.php prints a notice in place of the missing pages.
+				$collection = $this->loadCollection( $title, false, true );
 				if ( $collection ) {
 					$this->applySettings( $collection, $request );
 					$this->renderCollection( $collection, $title, $request->getVal( 'writer', 'rl' ) );
@@ -927,9 +928,10 @@ class SpecialCollection extends SpecialPage {
 	 * @param array &$collection
 	 * @param string $line
 	 * @param bool $append
+	 * @param bool $keepMissing Return articles that don't exist too, with revision 0
 	 * @return array|null
 	 */
-	private function parseCollectionLine( &$collection, $line, $append ) {
+	private function parseCollectionLine( &$collection, $line, $append, $keepMissing = false ) {
 		$line = trim( $line );
 		if ( !$append && preg_match( '/^===\s*(.*?)\s*===$/', $line, $match ) ) {
 			$collection['subtitle'] = $match[ 1 ];
@@ -971,7 +973,18 @@ class SpecialCollection extends SpecialPage {
 			}
 
 			if ( !$articleTitle->exists() ) {
-				return null;
+				if ( !$keepMissing || !$articleTitle->canExist() ) {
+					return null;
+				}
+				return [
+					'type' => 'article',
+					'content_type' => 'text/x-wiki',
+					'title' => $articleTitle->getPrefixedText(),
+					'latest' => 0,
+					'revision' => 0,
+					'url' => $articleTitle->getCanonicalURL(),
+					'currentVersion' => 1,
+				];
 			}
 
 			$revision = $this->revisionLookup->getRevisionByTitle( $articleTitle, $oldid );
@@ -1005,9 +1018,10 @@ class SpecialCollection extends SpecialPage {
 	/**
 	 * @param Title $title
 	 * @param bool $append
+	 * @param bool $keepMissing See parseCollectionLine()
 	 * @return array|false
 	 */
-	private function loadCollection( Title $title, $append = false ) {
+	private function loadCollection( Title $title, $append = false, $keepMissing = false ) {
 		$out = $this->getOutput();
 
 		if ( !$title->exists() ) {
@@ -1034,7 +1048,7 @@ class SpecialCollection extends SpecialPage {
 		);
 
 		foreach ( $lines as $line ) {
-			$item = $this->parseCollectionLine( $collection, $line, $append );
+			$item = $this->parseCollectionLine( $collection, $line, $append, $keepMissing );
 			if ( $item !== null ) {
 				$items[] = $item;
 			}
